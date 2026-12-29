@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141414">
+<title>Метроном</title>
+<style>
+/* ===== ПАЛИТРА: все цвета приложения меняются только здесь ===== */
+:root{
+  --bg:#141414;
+  --card:#1c1c1c;
+  --inset:#171717;
+  --line:#2a2a2a;
+  --btn:#2a2a2a;
+  --btn-hover:#333333;
+  --btn-on:var(--accent);
+  --border:#3a3a3a;
+  --text:#a8a8a8;
+  --bright:#a8a8a8;
+  --muted:#7c7c7c;
+  --accent:#b27a50;
+  --accent-dim:#6b4a32;
+  --accent-light:#cb9d7a;
+  --on-accent:#111111;
+  --shade:#0c0c0c;
+  --danger:#e5484d;
+  --check-border:#555555;
+  color-scheme:dark;
+}
+:root[data-theme=white]{
+  --tile:#ffffff; --tile-text:#1a1a1a; --hover:#ececec; --outline:#d8d8d8;
+  --bg:#f2f2f2; --tile:#ffffff; --tile-text:#1a1a1a; --shade:#d8d8d8; --hover:#ececec; --outline:#d8d8d8; --bright:#1a1a1a;
+  --green:#4c8a49; --red:#e8746b; --lime:rgba(110,160,20,.45);
+  --blue:rgba(51,122,214,.45); --cyan:rgba(0,150,166,.45); --orange:rgba(214,101,32,.45);
+  --purple:rgba(140,66,201,.45); --yellow:rgba(196,140,0,.45);
+  --blue-solid:rgb(51,122,214); --cyan-solid:rgb(0,150,166); --orange-solid:rgb(214,101,32);
+  --purple-solid:rgb(140,66,201); --yellow-solid:rgb(196,140,0); --lime-solid:rgb(96,140,16);
+  --on-solid:#ffffff;
+--card:var(--bg); --inset:var(--bg); --line:var(--outline); --btn:var(--tile); --btn-hover:var(--hover);
+  --btn-on:var(--accent); --border:transparent; --text:var(--tile-text); --muted:var(--tile-text);
+  --accent:var(--orange-solid); --accent-dim:var(--orange); --accent-light:var(--orange-solid); --on-accent:var(--on-solid);
+  --check-border:#b0b0b0;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:"PT Sans",Arial,system-ui,sans-serif;padding:14px 10px 30px;-webkit-tap-highlight-color:transparent}
+.app{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px}
+.hidden{display:none!important}
+
+button,select,input{font:700 14px/1.2 "PT Sans",Arial,system-ui,sans-serif;color:var(--bright)}
+button{background:var(--btn);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px 11px;cursor:pointer;box-shadow:0 3px 0 var(--shade);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button:hover{background:var(--btn-hover);color:var(--bright)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--shade)}
+/* кнопка при нажатии уезжает вниз: прозрачная полоска держит под курсором освободившийся верхний край, чтобы щелчок не терялся */
+button:active::before{content:"";position:absolute;left:-1px;right:-1px;top:-4px;height:5px}
+.sound .pick:active{transform:none}   /* это поле обрезает всё за краями, поэтому при нажатии не двигается */
+button:disabled{opacity:.4;cursor:default;transform:none}
+/* рамки фокуса нет нигде; .now — это подсветка играющей клетки, её не трогаем */
+button:focus:not(.now),button:focus-visible:not(.now),select:focus,select:focus-visible,input:focus,input:focus-visible{outline:none}
+select,input[type=number],input[type=text]{background:var(--btn);border:1px solid var(--border);border-radius:8px;padding:7px 8px;font-size:13px;max-width:100%}
+input[type=number],#timerMin,#cdMin{width:64px;text-align:center}
+input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
+
+.top{display:flex;gap:6px;align-items:center}
+.modes{flex:1;display:flex;border:1px solid var(--border);border-radius:999px;overflow:hidden;min-width:0}
+.modes button{flex:1;min-width:0;border:0;border-right:1px solid var(--border);border-radius:0;box-shadow:none;background:transparent;display:flex;align-items:center;justify-content:center;gap:5px;padding:11px 4px;font-size:13px;transform:none}
+.modes button:last-child{border-right:0}
+.modes button.on{background:var(--btn-on);color:var(--on-accent)}
+.round{width:42px;height:42px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
+.round.on{background:var(--btn-on);color:var(--on-accent)}
+svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* значки вкладок: закрашенные, в цвет текста вкладки */
+svg.tabico{width:42px;height:36px;fill:currentColor;stroke:none}
+
+.bpm-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:12px}
+.bpm-row .side{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bpm-row .side.left{justify-content:flex-end}
+.bpm-row{--sq:min(56px, calc((100vw - 188px) / 4))}
+.bpm-row .side button[data-bpm],.bpm-row .side #tapBtn{width:var(--sq);height:var(--sq);padding:0;font-size:17px}
+.bpm-row .side #tapBtn{width:calc(var(--sq) * 2);font-size:15px}
+#playBtn{width:100%;height:92px}
+/* полосы прокрутки страницы не видно, сама прокрутка работает */
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+.bpm-num{text-align:center;min-width:100px}
+#bpmValue{display:block;width:134px;margin:0 auto;padding:0;background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;text-align:center;font-size:77px;font-weight:700;line-height:1;color:var(--bright);font-variant-numeric:tabular-nums;cursor:text}
+#bpmValue:hover{border-bottom-color:var(--border)}
+#bpmValue:focus{outline:0;border-bottom-color:var(--accent)}
+#playBtn{min-width:104px;padding:13px 18px;font-size:15px;letter-spacing:1.5px;color:var(--bright)}
+.percent{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:10px}
+.percent button{padding:6px 2px;font-size:12px}
+.percent button.on{background:var(--btn-on);color:var(--on-accent)}
+
+.beats{--g:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--g)}
+/* 8 квадратов занимают всю ширину плашки; размер не зависит от числа долей */
+.beat{width:calc((100% - 7 * var(--g)) / 8);height:auto;aspect-ratio:1;font-size:17px;padding:0}
+.beat.s2{background:var(--accent-dim);border-color:var(--accent);color:var(--bright)}
+.beat.s1{color:var(--bright)}
+.beat.s0{opacity:.4;border-style:dashed;box-shadow:none}
+.beat.now{background:var(--muted);border-color:var(--bright);color:var(--bright);opacity:1}
+.beat.s2.now{background:var(--accent);border-color:var(--accent-light);color:var(--on-accent)}
+.playwrap{grid-column:1/-1;position:relative}
+.playwrap.pendulum #playBtn.on:not(.counting){font-size:0}
+#playBtn:not(.on) + .swing,#playBtn.counting + .swing{display:none}
+/* посередине кнопки, только во время игры; нажатия проходят сквозь */
+.swing{position:absolute;left:24px;right:24px;top:calc(50% - 1px);border-top:2px solid var(--line);pointer-events:none}
+.swing i{position:absolute;top:-8px;left:0;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--accent)}
+.subs{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:8px 4px;margin-bottom:14px}
+.subs button{width:102px;padding:0;background:transparent;border:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:400;line-height:1.25;color:var(--text)}
+.subs button:hover{background:transparent}
+.subs button i{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--bright)}
+.subs button:hover i{background:var(--btn-hover)}
+.subs button.on{color:var(--bright)}
+.subs button.on i{background:var(--accent);color:var(--on-accent)}
+.subs svg{width:46px;height:40px;stroke:none;fill:currentColor}
+.hint{text-align:center;font-size:11px;color:var(--muted);margin-top:12px}
+
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px;margin-bottom:10px;font-size:13px}
+.row:last-child{margin-bottom:0}
+.row label.check{display:flex;align-items:center;gap:8px;cursor:pointer}
+.counter{display:flex;align-items:center;gap:6px}
+.counter button{min-width:34px;padding:5px 10px}
+.counter b{min-width:24px;text-align:center;color:var(--bright);font-size:14px}
+.small{padding:6px 10px;font-size:12px}
+.title{font-size:14px;font-weight:700;color:var(--bright);border-bottom:1px solid var(--line);padding-bottom:7px;margin-bottom:12px}
+
+.drumwrap{display:flex;gap:5px;background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:8px 6px;margin-top:10px}
+.names{flex:none;width:72px;display:flex;flex-direction:column;gap:5px;padding-top:30px}
+.drumright{flex:1;min-width:0}
+.barnums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;height:25px}
+.beatnum{display:flex;align-items:center;justify-content:center;padding:0;font-size:12px;border:0;border-radius:6px;background:transparent;box-shadow:none}
+.beatnum:hover{background:transparent;color:var(--text)}
+.beatnum.mark{background:var(--btn-hover)}
+:root[data-theme=white] .beatnum.mark{background:var(--outline)}
+.beatnum.now{background:var(--btn-on);color:var(--on-accent)}
+.scroller{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;position:relative}
+.scroller::-webkit-scrollbar{display:none}
+@media (pointer:fine){.scroller,.scroller button{touch-action:pan-y}}
+.scroller.dragging,.scroller.follow{scroll-snap-type:none}
+.scroller.follow{gap:2px}
+.drum-page{flex:0 0 100%;min-width:0;display:flex;flex-direction:column;gap:5px;scroll-snap-align:center}
+.drum-row{display:flex;height:28px}
+.drum-name{height:28px;display:flex;align-items:center;font-size:12px;line-height:1.1;font-weight:700;color:var(--text)}
+.steps{flex:1;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px}
+.cell{height:28px;padding:0;border-radius:4px;box-shadow:none}
+.cell.first{border-left:3px solid var(--muted)}
+.cell.on{background:var(--muted);border-color:var(--text)}
+.cell.kick.on{background:var(--accent);border-color:var(--accent-light)}
+.cell.now{outline:2px solid var(--bright);outline-offset:-1px}
+
+.prow{display:flex;align-items:center;gap:8px;background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:6px}
+.prow.now{background:var(--btn);border-color:var(--muted)}
+.prow>span{width:20px;text-align:center;font-size:13px;font-weight:700;color:var(--muted)}
+.pcells{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+.pc{height:38px;padding:0;font-size:16px;box-shadow:none;border-radius:6px;color:var(--muted)}
+.pc.l1{background:var(--btn-hover);color:var(--text)}
+.pc.l2{background:var(--muted);color:var(--on-accent)}
+.pc.l3{background:var(--accent);border-color:var(--accent-light);color:var(--on-accent)}
+.pc.now{outline:2px solid var(--bright);outline-offset:-1px}
+
+.poly-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.poly-row>b{min-width:26px;text-align:center;color:var(--bright)}
+.track{flex:1;display:flex;flex-wrap:wrap;gap:6px}
+.dot{flex:1;min-width:24px;height:36px;border-radius:8px;background:var(--btn);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--muted)}
+.dot.a{background:var(--accent);border-color:var(--accent-light);color:var(--on-accent)}
+.dot.b{background:var(--muted);border-color:var(--bright);color:var(--on-accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{flex:1;min-width:52px;padding:7px;font-size:12px}
+
+.preset{display:flex;gap:6px;margin-top:8px}
+.preset .load{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.libtabs{margin-bottom:12px}
+.libtabs button.on{background:var(--btn-on);color:var(--on-accent)}
+.editor{background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:6px}
+.part{display:flex;align-items:center;gap:5px;margin-bottom:7px;font-size:12px}
+.part select{flex:1;min-width:0}
+.part input[type=number]{width:52px}
+.part button{padding:6px 8px}
+#nowBar{display:flex;align-items:center;gap:8px;border-color:var(--accent)}
+#nowBar.hidden{display:none}
+#nowText{flex:1;min-width:0;text-align:center;font-size:13px;color:var(--bright);white-space:pre-line;overflow-wrap:anywhere}
+.sound{display:flex;gap:6px;align-items:center}
+.sound button{box-shadow:none}
+.sound .pick{width:220px;white-space:nowrap;overflow:hidden;text-align:left;font-size:13px;color:var(--bright)}
+.sound .pick::after{content:"▾";float:right;margin-left:8px;color:var(--muted)}
+.mrow{display:flex;gap:6px}
+.mrow button:last-child{flex:1}
+[data-play],.mrow button:first-child{flex:none;width:36px;padding:0;display:flex;align-items:center;justify-content:center;min-height:34px}
+[data-play] svg,.mrow svg{width:14px;height:14px}
+#volumeNum{width:48px;text-align:center}
+#volRow.loud,#volRow.loud #volumeNum{color:var(--danger)}
+#volRow.loud input[type=range]{accent-color:var(--danger)}
+.libfile{margin-top:12px}
+.stats{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.panel.fold{padding:0;overflow:hidden}
+.foldhead{display:flex;align-items:center;justify-content:space-between;width:100%;padding:13px 16px;border:0;border-radius:0;box-shadow:none;font-size:15px;text-align:left;transform:none}
+.chev{width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(3px) rotate(-135deg)}
+.fold.closed .chev{transform:translateY(-2px) rotate(45deg)}
+.fold.closed .foldbody{display:none}
+.foldbody{padding:10px 14px 14px}
+.stats b{color:var(--bright);font-variant-numeric:tabular-nums}
+#menu{position:absolute;z-index:20;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:5px;min-width:200px;max-height:calc(100vh - 12px);overflow-y:auto;box-shadow:0 8px 28px var(--shade)}
+#menu>*{flex:none}
+/* таймер обратного отсчёта: размером с кнопку СТАРТ, цифры как у темпа */
+#countdown{display:flex;align-items:center;justify-content:center;height:92px;background:var(--btn);border:1px solid var(--border);border-radius:10px;font-size:77px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--bright)}
+#dim{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.65)}
+#menu button{text-align:left;box-shadow:none}
+#menu button.on{background:var(--btn-on);color:var(--on-accent)}
+
+@media (max-width:520px){
+  .modes button{flex-direction:column;gap:1px;font-size:10px;padding:5px 1px 9px}
+  .modes{border-radius:18px}
+  .round{width:36px;height:36px}
+  .panel{padding:12px 8px}
+  .beats{--g:5px}
+  .names{width:58px}
+  .drum-name{font-size:10px}
+  .steps,.barnums,.scroller.follow{gap:1px}
+  .cell.first{border-left-width:2px}
+  .bpm-row button{padding:9px 10px}
+  #playBtn,#countdown{height:184px}
+  .bpm-row,.bpm-row .side{column-gap:4px}
+  .bpm-row .side button{padding:9px 8px}
+  .bpm-num{min-width:132px}
+  #bpmValue{width:132px}
+  .bpm-row{align-items:start}
+  .bpm-row .side{padding-top:calc((92px - var(--sq)) / 2)}
+  .percent{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .subs button{width:100px}
+}
+
+/* ===== белая тема ===== */
+:where(:root[data-theme=white]) button{border-radius:12px;box-shadow:0 4px 0 var(--shade)}
+:where(:root[data-theme=white]) .cell,:where(:root[data-theme=white]) .pc,:where(:root[data-theme=white]) .sound button,:where(:root[data-theme=white]) #menu button,:where(:root[data-theme=white]) .subs button,:where(:root[data-theme=white]) .modes button{box-shadow:none}
+:where(:root[data-theme=white]) .modes{border-color:var(--outline);background:var(--tile)}
+:where(:root[data-theme=white]) .modes button{border-right-color:var(--outline)}
+:where(:root[data-theme=white]) .modes button.on,:where(:root[data-theme=white]) .round.on,:where(:root[data-theme=white]) .percent button.on,:where(:root[data-theme=white]) .libtabs button.on,:where(:root[data-theme=white]) #menu button.on{background:var(--accent);color:var(--on-accent)}
+:where(:root[data-theme=white]) .beat.s2{background:var(--orange);border-color:var(--orange-solid);color:var(--bright)}
+:where(:root[data-theme=white]) .beat.s0{border-color:var(--tile-text)}
+:where(:root[data-theme=white]) .beat.now{background:var(--blue-solid);border-color:var(--blue-solid);color:var(--on-solid)}
+:where(:root[data-theme=white]) .beat.s2.now{background:var(--orange-solid);border-color:var(--orange-solid);color:var(--on-solid)}
+:where(:root[data-theme=white]) .cell.first{border-left-color:var(--tile-text)}
+:where(:root[data-theme=white]) .pc.l1{background:var(--blue);color:var(--bright)}
+:where(:root[data-theme=white]) .pc.l2{background:var(--green);color:#fff}
+:where(:root[data-theme=white]) .pc.l3{background:var(--orange-solid);border-color:transparent;color:var(--on-solid)}
+:where(:root[data-theme=white]) .prow.now{background:var(--tile);border-color:var(--blue-solid)}
+:where(:root[data-theme=white]) .prow.now .pc.l0{background:var(--hover)}
+:where(:root[data-theme=white]) .dot.a{background:var(--orange-solid);border-color:transparent;color:var(--on-solid)}
+:where(:root[data-theme=white]) .dot.b{background:var(--blue-solid);border-color:transparent;color:var(--on-solid)}
+:where(:root[data-theme=white]) .subs button.on i{background:var(--orange);color:var(--bright)}
+:where(:root[data-theme=white]) #nowBar{border-color:var(--orange-solid)}
+
+/* цвета дорожек */
+[data-inst="0"]{--hit:#b27a50}
+[data-inst="1"]{--hit:#a8883f}
+[data-inst="2"]{--hit:#5b7c99}
+[data-inst="3"]{--hit:#4d8284}
+[data-inst="4"]{--hit:#6a8a5c}
+[data-inst="5"]{--hit:#85894c}
+[data-inst="6"]{--hit:#7a6793}
+[data-inst="7"]{--hit:#a35b55}
+[data-inst="8"]{--hit:#97755a}
+[data-inst="9"]{--hit:#86764f}
+[data-inst="10"]{--hit:#6b7683}
+[data-inst="11"]{--hit:#758189}
+[data-inst="12"]{--hit:#56719c}
+[data-inst="13"]{--hit:#75698a}
+:root[data-theme=white] [data-inst="0"]{--hit:var(--orange-solid)}
+:root[data-theme=white] [data-inst="1"]{--hit:var(--yellow-solid)}
+:root[data-theme=white] [data-inst="2"]{--hit:var(--blue-solid)}
+:root[data-theme=white] [data-inst="3"]{--hit:var(--cyan-solid)}
+:root[data-theme=white] [data-inst="4"]{--hit:var(--green)}
+:root[data-theme=white] [data-inst="5"]{--hit:var(--lime-solid)}
+:root[data-theme=white] [data-inst="6"]{--hit:var(--purple-solid)}
+:root[data-theme=white] [data-inst="7"]{--hit:var(--red)}
+:root[data-theme=white] [data-inst="8"]{--hit:#9a6b45}
+:root[data-theme=white] [data-inst="9"]{--hit:#8a7020}
+:root[data-theme=white] [data-inst="10"]{--hit:#5d6b7a}
+:root[data-theme=white] [data-inst="11"]{--hit:#6c7a82}
+:root[data-theme=white] [data-inst="12"]{--hit:#3c5fa8}
+:root[data-theme=white] [data-inst="13"]{--hit:#75599a}
+.cell.on,.cell.kick.on{background:var(--hit);border-color:var(--hit)}
+
+/* весь обычный текст одним цветом */
+.hint,.stats,.prow>span,.dot,.poly-row>b,.drum-name,#volRow{color:var(--text)}
+#volRow.loud{color:var(--danger)}
+.beat.now{color:#111111}
+
+/* чекбоксы и галки */
+input[type=checkbox],.tick{appearance:none;-webkit-appearance:none;width:18px;height:18px;flex:none;border-radius:5px;border:1px solid var(--check-border);background:var(--btn);position:relative;display:inline-block}
+input[type=checkbox]:checked,.on>.tick{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid var(--on-accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
+/* настройки и пресеты — отдельные экраны, как вкладки: всё под верхней строкой скрывается */
+.app.settings>:not(.top):not(#settingsPanel),.app.library>:not(.top):not(#presetPanel){display:none!important}
+.app.settings .modes button.on,.app.library .modes button.on{background:transparent;color:var(--text)}
+/* тишина: весь экран закрыт цветом фона */
+#cover{position:fixed;inset:0;background:var(--bg);z-index:1000}
+.countbeats button.on{background:var(--btn-on);color:var(--on-accent)}
+#menu.tracks{display:grid;grid-template-columns:1fr 1fr;min-width:300px}
+#menu.tracks button{display:flex;align-items:center;gap:8px;font-size:12px;padding:8px}
+</style>
+</head>
+<body>
+<div id="cover" class="hidden"></div>
+<div class="app">
+
+  <div class="top">
+    <div class="modes">
+      <button data-mode="standard" title="Метроном"><svg class="tabico" viewBox="6 0 92 112" aria-hidden="true"><mask id="mIco" maskUnits="userSpaceOnUse" x="0" y="0" width="104" height="112"><rect width="104" height="112" fill="#fff"/><path d="M53 77L94 18" stroke="#000" stroke-width="15"/></mask><g mask="url(#mIco)"><path fill-rule="evenodd" d="M39 4Q50 -1 63 4L83 103Q83 106 79 106H19Q15 106 16 103ZM34 14L25 85H74L65 14Z"/><rect x="19" y="104" width="11" height="8" rx="2"/><rect x="69" y="104" width="11" height="8" rx="2"/></g><path fill="none" stroke="currentColor" stroke-width="4" d="M49 19V74M43 27H55M43 37H55M43 47H55M43 57H55M43 67H55"/><path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M53 77L95 17"/><path d="M76 30L89 24L94 38L81 44Z"/></svg><span>Метроном</span></button>
+      <button data-mode="drums" title="Барабаны"><svg class="tabico" viewBox="0 0 110 112" aria-hidden="true"><mask id="dIco" maskUnits="userSpaceOnUse" x="0" y="0" width="110" height="112"><rect width="110" height="112" fill="#fff"/><path fill="none" stroke="#000" stroke-width="5" d="M4 61C5 70 27 76 55 76S105 70 106 61M4 80C5 89 27 95 55 95S105 89 106 80"/><g stroke="#000" stroke-width="10"><path d="M22 66V88M55 70V93M88 66V88"/></g></mask><g mask="url(#dIco)"><path d="M5 52C9 60 29 65 55 65S101 60 105 52V96C105 104 83 111 55 111S5 104 5 96Z"/></g><g fill="#fff" mask="url(#dIco)" style="fill:currentColor"><rect x="19" y="69" width="6" height="17" rx="3"/><rect x="52" y="73" width="6" height="17" rx="3"/><rect x="85" y="69" width="6" height="17" rx="3"/></g><ellipse cx="55" cy="45" rx="49" ry="14" fill="none" stroke="currentColor" stroke-width="6"/><path fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" d="M4 5L46 40M106 5L64 40"/><circle cx="47" cy="41" r="6"/><circle cx="63" cy="41" r="6"/></svg><span>Барабаны</span></button>
+      <button data-mode="pattern" title="Сетка ритмов"><svg class="tabico" viewBox="0 0 100 100" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" opacity=".4" d="M26 2V98M50 2V98M74 2V98M2 26H98M2 50H98M2 74H98"/><rect x="2.5" y="2.5" width="95" height="95" rx="6" fill="none" stroke="currentColor" stroke-width="5"/><rect x="6" y="6" width="16" height="16" rx="2"/><rect x="30" y="30" width="16" height="16" rx="2"/><rect x="54" y="54" width="16" height="16" rx="2"/><rect x="78" y="6" width="16" height="16" rx="2"/><rect x="6" y="78" width="16" height="16" rx="2"/><g opacity=".45"><circle cx="62" cy="14" r="5"/><circle cx="14" cy="38" r="5"/><circle cx="86" cy="62" r="5"/><circle cx="38" cy="86" r="5"/></g></svg><span>Сетка</span></button>
+      <button data-mode="poly" title="Полиритмы"><svg class="tabico" viewBox="0 0 132 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.5" opacity=".45"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="35"/><circle cx="50" cy="50" r="23"/><circle cx="93" cy="50" r="35"/><circle cx="93" cy="50" r="23"/></g><path fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" d="M6 50C16 50 18 36 26 36S34 63 42 63S50 31 59 31S68 63 77 63S86 37 94 37S104 50 126 50"/><circle cx="50" cy="6" r="7"/><circle cx="93" cy="16" r="7"/><circle cx="6" cy="50" r="7"/><circle cx="126" cy="50" r="7"/><circle cx="50" cy="95" r="7"/></svg><span>Полиритм</span></button>
+    </div>
+    <button class="round" id="presetBtn" title="Пресеты" aria-label="Пресеты"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+    <button class="round" id="gearBtn" title="Настройки звуков" aria-label="Настройки звуков"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button>
+  </div>
+
+  <div class="panel hidden" id="presetPanel">
+    <div class="chips libtabs">
+      <button data-lib="presets" class="on">Пресеты</button>
+      <button data-lib="songs">Песни</button>
+      <button data-lib="sets">Сет-листы</button>
+    </div>
+    <div data-libpanel="presets">
+      <div class="row">
+        <input type="text" id="presetName" placeholder="Название" maxlength="60" style="flex:1">
+        <button id="presetSave">Сохранить</button>
+      </div>
+      <div id="presetList"></div>
+    </div>
+    <div class="hidden" data-libpanel="songs">
+      <div class="row">
+        <input type="text" id="songName" placeholder="Название песни" maxlength="60" style="flex:1">
+        <button id="songAdd">Создать</button>
+      </div>
+      <div id="songList"></div>
+    </div>
+    <div class="hidden" data-libpanel="sets">
+      <div class="row">
+        <input type="text" id="setName" placeholder="Название сет-листа" maxlength="60" style="flex:1">
+        <button id="setAdd">Создать</button>
+      </div>
+      <div id="setList"></div>
+    </div>
+    <div class="chips libfile">
+      <button id="exportBtn">Сохранить в файл</button>
+      <button id="importBtn">Загрузить из файла</button>
+      <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+    </div>
+  </div>
+
+  <div class="panel hidden" id="settingsPanel">
+    <div class="title">Настройки звуков для каждого уровня и режима</div>
+    <div class="row"><span>Звук сильной доли (Акцент)</span><span class="sound"><button data-play="accent" aria-label="Прослушать"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button><button class="pick" data-sound="accent"></button></span></div>
+    <div class="row"><span>Звук обычной доли</span><span class="sound"><button data-play="normal" aria-label="Прослушать"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button><button class="pick" data-sound="normal"></button></span></div>
+    <div class="row"><span>Звук тихой доли</span><span class="sound"><button data-play="quiet" aria-label="Прослушать"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button><button class="pick" data-sound="quiet"></button></span></div>
+    <div class="row"><span>Полиритм: голос A (верхний)</span><span class="sound"><button data-play="polyA" aria-label="Прослушать"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button><button class="pick" data-sound="polyA"></button></span></div>
+    <div class="row"><span>Полиритм: голос B (нижний)</span><span class="sound"><button data-play="polyB" aria-label="Прослушать"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button><button class="pick" data-sound="polyB"></button></span></div>
+    <div class="row"><span>Тема оформления</span><select id="themeSelect">
+      <option value="black">Чёрная тема</option>
+      <option value="white">Белая тема</option>
+    </select></div>
+    <div class="row" id="volRow"><span><span style="white-space:nowrap">Громкость - <input type="text" id="volumeNum" inputmode="numeric" maxlength="3" aria-label="Громкость в процентах">%</span> <button class="small hidden" id="volUnlock">включить больше 150%</button></span><input type="range" id="volume" min="0" max="250" style="max-width:220px"></div>
+    <div class="row"><label class="check"><input type="checkbox" id="countIn"> Отсчёт перед стартом (долей)</label></div>
+    <div class="chips countbeats" id="countBeats"><button data-beats="1">1</button><button data-beats="2">2</button><button data-beats="3">3</button><button data-beats="4">4</button></div>
+    <div class="row" id="wakeRow"><label class="check"><input type="checkbox" id="wakeOn"> Не гасить экран во время игры</label></div>
+  </div>
+
+  <div class="panel hidden" id="nowBar">
+    <button id="prevItem" aria-label="Предыдущий">◀</button>
+    <div id="nowText"></div>
+    <button id="nextItem" aria-label="Следующий">▶</button>
+    <button id="nowClose" aria-label="Выйти">✕</button>
+  </div>
+
+  <div class="panel">
+    <div class="bpm-row">
+      <div class="side left">
+        <button data-bpm="-5">-5</button>
+      <button data-bpm="-1">-</button>
+      </div>
+      <div class="bpm-num"><input type="text" id="bpmValue" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="BPM" title="Нажмите и введите BPM"></div>
+      <div class="side">
+        <button data-bpm="1">+</button>
+      <button data-bpm="5">+5</button>
+      <button id="tapBtn">TAP</button>
+      </div>
+      <div class="playwrap"><button id="playBtn">СТАРТ</button><div class="swing"><i id="swingDot"></i></div></div>
+    </div>
+    <input type="range" id="bpmSlider" min="20" max="300" aria-label="BPM">
+    <div class="percent" id="percentRow"></div>
+  </div>
+
+  <div class="panel" data-panel="standard">
+    <div class="beats" id="beats"></div>
+        <div class="hint">Нажми на квадрат, чтобы выбрать тип доли из списка</div>
+  </div>
+
+  <div class="panel hidden" data-panel="drums">
+    <div class="row">
+      <span>Выбор инструментов</span>
+      <button class="small" id="trackBtn"></button>
+    </div>
+    <div class="row">
+      <span>Количество тактов</span>
+      <div class="counter"><button data-count="bars" data-d="-1">-</button><b id="v-bars"></b><button data-count="bars" data-d="1">+</button></div>
+    </div>
+    <div class="row">
+      <select id="drumPreset" aria-label="Готовый ритм"></select>
+      <button class="small" id="drumClear">Очистить всё</button>
+    </div>
+    <div id="drumGrid"></div>
+    <div class="row" style="margin-top:10px"><label class="check"><input type="checkbox" id="drumFollow"> Непрерывная прокрутка</label></div>
+  </div>
+
+  <div class="panel hidden" data-panel="pattern">
+    <div id="patternGrid"></div>
+    <div class="chips" style="margin-top:8px"><button id="patternClear">Очистить всё</button></div>
+    <div class="hint">Нажми на ячейку, чтобы выбрать тип удара из списка</div>
+  </div>
+
+  <div class="panel hidden" data-panel="poly">
+    <div class="poly-row"><b id="polyLabelA"></b><div class="track" id="trackA"></div></div>
+    <div class="poly-row"><b id="polyLabelB"></b><div class="track" id="trackB"></div></div>
+    <div class="chips" id="polyChips"></div>
+  </div>
+
+  <div class="panel hidden" id="countdownPanel">
+    <div id="countdown" role="timer" aria-label="Таймер обратного отсчёта"></div>
+  </div>
+
+  <div class="panel fold" id="modePanel">
+    <button class="foldhead" id="modeHead" aria-expanded="true"><span>Настройки тактов</span><i class="chev"></i></button>
+    <div class="foldbody">
+    <div data-panel="standard">
+      <div class="row"><span>Долей в такте</span><div class="counter"><button data-count="beats" data-d="-1">-</button><b id="v-beats"></b><button data-count="beats" data-d="1">+</button></div></div>
+      <div class="row"><span>Ритм</span></div>
+      <div class="subs" id="subs"></div>
+    </div>
+    <div class="hidden" data-panel="pattern">
+      <div class="row"><span>Долей в такте</span><div class="counter"><button data-count="pBeats" data-d="-1">-</button><b id="v-pBeats"></b><button data-count="pBeats" data-d="1">+</button></div></div>
+      <div class="row"><span>Делений на долю</span><div class="counter"><button data-count="pSub" data-d="-1">-</button><b id="v-pSub"></b><button data-count="pSub" data-d="1">+</button></div></div>
+    </div>
+    <div class="hidden" data-panel="poly">
+      <div class="row"><span>Голос A (верхний)</span><div class="counter"><button data-count="polyA" data-d="-1">-</button><b id="v-polyA"></b><button data-count="polyA" data-d="1">+</button></div></div>
+      <div class="row"><span>Голос B (нижний)</span><div class="counter"><button data-count="polyB" data-d="-1">-</button><b id="v-polyB"></b><button data-count="polyB" data-d="1">+</button></div></div>
+      <div class="row"><span>Привязка BPM</span>
+        <select id="polyRef">
+          <option value="cycle">К такту (цикл)</option>
+          <option value="a">К голосу A</option>
+          <option value="b">К голосу B</option>
+        </select>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <div class="panel fold" id="bottomPanel">
+    <button class="foldhead" id="menuHead" aria-expanded="true"><span>Дополнительно</span><i class="chev"></i></button>
+    <div class="foldbody" id="menuBody">
+    <div class="row"><label class="check"><input type="checkbox" id="trainerOn"> Тренер скорости</label></div>
+    <div class="row hidden" id="trainerRow">
+      <span>+<input type="number" id="trainerStep" min="1" max="30"> BPM</span>
+      <span>каждые <input type="number" id="trainerBars" min="1" max="64"> такт.</span>
+      <span>до <input type="number" id="trainerMax" min="30" max="300"></span>
+    </div>
+    <div class="row"><label class="check"><input type="checkbox" id="timerOn"> Таймер</label>
+      <span class="hidden" id="timerRow">остановить через <input type="number" id="timerBars" min="1" max="999"><input type="text" id="timerMin" inputmode="decimal" maxlength="6" aria-label="Минуты"> <select id="timerUnit" aria-label="Единица таймера"><option value="bars">такт.</option><option value="min">мин.</option></select></span>
+    </div>
+    <div class="row"><label class="check"><input type="checkbox" id="cdOn"> Таймер обратного отсчёта</label>
+      <span class="hidden" id="cdRow"><input type="text" id="cdMin" inputmode="decimal" maxlength="6" aria-label="Минуты обратного отсчёта"> мин.</span>
+    </div>
+    <div class="row"><label class="check"><input type="checkbox" id="muteOn"> Случайное отключение</label></div>
+    <div class="hidden" id="muteRows">
+      <div class="row"><span>Вероятность тишины</span><span><input type="number" id="muteChance" min="10" max="75"> %</span></div>
+      <div class="row"><span>Сколько долей подряд</span><input type="number" id="muteLen" min="1" max="16"></div>
+      <div class="row"><span>Долей со звуком между паузами</span><input type="number" id="muteGap" min="0" max="32"></div>
+      <div class="row"><span>Первые такты всегда со звуком</span><input type="number" id="muteLead" min="1" max="16"></div>
+      <div class="row"><label class="check"><input type="checkbox" id="muteRandom"> Случайная длина паузы (от 1 до «сколько долей подряд»)</label></div>
+    </div>
+    <div class="stats">
+      <span>Такт: <b id="barCounter">1</b></span>
+      <span>Время: <b id="clock">00:00</b></span>
+    </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+/* ---------- данные ---------- */
+const SOUNDS = {
+  wood_sticks:'Деревянные палочки', empty_wood:'Пустое дерево', mechanical:'Механический', metallic:'Металлический',
+  daw1:'DAW 1', daw2:'DAW 2',
+  kick:'Бас-бочка', snare:'Малый барабан', tom1:'Том 1', tom2:'Том 2', floor_tom:'Напольный том',
+  hi_hats:'Hi-hats', ride:'Райд', crash:'Крэш'
+};
+/* убранные составные звуки в старых настройках и пресетах заменяются на одиночные */
+const OLD_SOUNDS = {hat_snare:'snare', hat_kick:'kick', hit_snare:'snare'};
+const soundId = id => OLD_SOUNDS[id] || id;
+const BEAT_TYPES = [[2,'Акцент (сильная доля)'],[1,'Обычная доля'],[0,'Тишина (пауза)']];
+const HIT_TYPES = [[0,'Пауза (тишина)','—'],[1,'Тихий удар','·'],[2,'Обычный удар','•'],[3,'Акцент (сильная доля)','!']];
+const TRACKS = ['Kick','Snare','Hi-Hat','Ride','Том 1','Том 2','Напольный том','Крэш'];
+const KIT = [0,1,2,3,4,5,6,7];
+/* Дробление: w — длины нот внутри одной доли (в пропорции), beam2 — участки второго ребра (номера нот),
+   stub — короткое ребро у ноты (1 вправо, -1 влево), dot — нота с точкой, three — центр цифры 3 */
+const SUBS = [
+  {w:[1], name:'Четверти (1x)'},
+  {w:[1,1], name:'Восьмые (2x)'},
+  {w:[1,1,1], name:'Триоли (3x)'},
+  {w:[1,1,1,1], name:'Шестнадцатые (4x)', beam2:[[0,3]]},
+  {w:[3,1], name:'Восьмая с точкой и шестнадцатая', dot:0, stub:[1,-1]},
+  {w:[1,3], name:'Шестнадцатая и восьмая с точкой', dot:1, stub:[0,1]},
+  {w:[2,2,1,1], name:'Две восьмые и две шестнадцатые ???', beam2:[[2,3]]},
+  {w:[1,1,2,2], name:'Две шестнадцатые и две восьмые ???', beam2:[[0,1]]},
+  {w:[2,1,1,2], name:'Восьмая, две шестнадцатые, восьмая ???', beam2:[[1,2]]},
+  {w:[3,1,1,1], name:'Восьмая и триоль шестнадцатыми', beam2:[[1,3]], three:2},
+  {w:[1,1,1,3], name:'Триоль шестнадцатыми и восьмая', beam2:[[0,2]], three:1}
+];
+function noteIcon(sub){
+  const n = sub.w.length, gap = n === 2 ? 20 : n === 3 ? 13 : 11;
+  const first = (46 - (n - 1) * gap) / 2 - (sub.dot === 1 ? 2 : 0);
+  const x = i => first + i * gap + 3;   /* положение штиля */
+  const rect = (l, t, w, h) => `<rect x="${l}" y="${t}" width="${w}" height="${h}"/>`;
+  let out = '';
+  for (let i = 0; i < n; i++){
+    out += `<ellipse cx="${x(i) - 3.2}" cy="32" rx="4" ry="3" transform="rotate(-25 ${x(i) - 3.2} 32)"/>` + rect(x(i) - .4, 11, 1.2, 20.5);
+  }
+  if (n > 1) out += rect(x(0) - .4, 10, x(n - 1) - x(0) + 1.2, 3.2);
+  (sub.beam2 || []).forEach(([a, b]) => { out += rect(x(a) - .4, 15, x(b) - x(a) + 1.2, 3); });
+  if (sub.stub) out += rect(sub.stub[1] > 0 ? x(sub.stub[0]) : x(sub.stub[0]) - 7, 15, 7, 3);
+  if (sub.dot !== undefined) out += `<circle cx="${x(sub.dot) + 3.5}" cy="31" r="1.6"/>`;
+  if (sub.three !== undefined) out += `<text x="${x(sub.three)}" y="8" text-anchor="middle" font-size="9" font-style="italic" font-weight="700">3</text>`;
+  return `<svg viewBox="0 0 46 40" aria-hidden="true">${out}</svg>`;
+}
+const STEPS = 16;
+/* готовые ритмы: номера включённых шагов для Kick, Snare, Hi-Hat, Ride */
+const EVENS = [0,2,4,6,8,10,12,14];
+const DRUM_PRESETS = {
+  'Базовый':[[0,4,8,12],[4,12],EVENS,[]],
+  'Рок':[[0,8,10],[4,12],EVENS,[]],
+  'Диско':[[0,4,8,12],[4,12],[2,6,10,14],[]],
+  'Фанк':[[0,3,10,11],[4,7,9,12,15],[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],[]],
+  'Хип-хоп':[[0,7,8,10],[4,12],EVENS,[]],
+  'Свинг на Ride':[[0,8],[],[4,12],[0,4,7,8,12,15]]
+};
+const presetRows = name => DRUM_PRESETS[name].map(on => Array.from({length:STEPS}, (_, i) => on.includes(i) ? 1 : 0));
+
+const DEFAULTS = () => ({
+  mode:'standard', bpm:120, base:120, percent:100,
+  beats:4, beatStates:[2,1,1,1], subdivision:1,
+  kit:3, bars:1, shown:[...KIT], drums:presetRows('Базовый'),
+  pBeats:4, pSub:4, pattern:[0,1,2,3].map(b => [b === 0 ? 3 : 2, 0, 0, 0]),
+  polyA:4, polyB:3, polyRef:'cycle',
+  sounds:{accent:'wood_sticks', normal:'snare', quiet:'hi_hats', polyA:'wood_sticks', polyB:'snare'},
+  theme:'black', volume:47, volV:2, countIn:false, countBeats:4, beatMute:{}, wakeOn:true, drumFollow:false, menuOpen:true, modeOpen:true,
+  trainerOn:false, trainerStep:5, trainerBars:4, trainerMax:180,
+  timerOn:false, timerBars:16, timerUnit:'bars', timerMin:1, cdOn:false, cdMin:1
+});
+
+const store = {
+  get(k, fallback){ try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fallback; } catch { return fallback; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const KEY = 'metronome_beats_pro_v7', PKEY = KEY + '_presets';
+/* ритмы из прежних версий: повторы дорожек складываются в основные, чтобы звучали так же */
+function upgradeDrums(data){
+  if (Array.isArray(data.drums) && !data.bars) data.bars = 1;
+  if (data.shown) data.shown = data.shown.filter(k => k < KIT.length);
+  if (data.kit === 3 || !Array.isArray(data.drums)) return data;
+  const size = data.kit === 2 ? 8 : 4;
+  const count = data.tracks || 4;
+  const rows = Array.from({length:size}, (_, i) => Array.from({length:STEPS}, (_, n) => data.drums[i]?.[n] ? 1 : 0));
+  data.drums.slice(size, count).forEach((row, k) => row.forEach((on, n) => { if (on) rows[k % size][n] = 1; }));
+  data.drums = rows;
+  data.shown = KIT.slice(0, Math.min(count, size));
+  delete data.tracks;
+  data.kit = 3;
+  return data;
+}
+const saved = store.get(KEY, {});
+if (saved.drums && saved.kit !== 3){
+  const before = saved.kit;
+  upgradeDrums(saved);
+  if (before !== 2) saved.shown = [...KIT];
+}
+if (saved.volV !== 2){ delete saved.volume; delete saved.volV; }   /* один раз ставим новую громкость 47% */
+const S = Object.assign(DEFAULTS(), saved);
+S.shown = S.shown.filter(k => k < KIT.length);
+/* громкость выше 150% не запоминается: после обновления страницы будет 100% */
+const save = () => store.set(KEY, S.volume > 150 ? {...S, volume:100} : S);
+if (S.percent === 100) S.base = S.bpm;
+
+function ensureDrums(){   /* каждая дорожка — по 16 шагов на такт; новый такт получает базовый рисунок */
+  while (S.drums.length < TRACKS.length) S.drums.push([]);
+  const base = presetRows('Базовый');
+  S.drums.forEach((row, k) => { while (row.length < STEPS * S.bars) row.push(base[k] ? base[k][row.length % STEPS] : 0); });
+}
+
+/* ---------- звук ---------- */
+let boost = null;
+let ctx = null, master = null, bus = null, previewBus = null, noise = null;
+/* лимитер: не даёт сумме звуков выйти за порог и хрипеть */
+function makeLimiter(context, out = context.destination){
+  const comp = context.createDynamicsCompressor(), trim = context.createGain();
+  comp.threshold.value = -6;
+  comp.knee.value = 0;
+  comp.ratio.value = 20;
+  comp.attack.value = .001;
+  comp.release.value = .12;
+  trim.gain.value = .675;   /* браузер сам поднимает громкость после компрессора — возвращаем назад */
+  comp.connect(trim);
+  trim.connect(out);
+  return comp;
+}
+function applyVolume(){
+  if (!master) return;
+  master.gain.value = Math.min(S.volume, 100) / 100;
+  boost.gain.value = Math.max(S.volume, 100) / 100;
+}
+function initAudio(){
+  if (!ctx){
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    boost = ctx.createGain();   /* всё, что выше 100%, усиливается уже после лимитера */
+    boost.connect(ctx.destination);
+    master.connect(makeLimiter(ctx, boost));
+    previewBus = ctx.createGain();
+    previewBus.connect(master);
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  applyVolume();
+  if (ctx.state !== 'running') ctx.resume();
+}
+function envelope(src, t, vol, dur, filter){
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(Math.max(vol, .001), t);
+  g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  if (filter){ src.connect(filter); filter.connect(g); } else src.connect(g);
+  g.connect(bus);
+  src.start(t);
+  src.stop(t + dur + .02);
+}
+function tone(t, freq, vol, dur, type = 'sine', endFreq){
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + dur * .7);
+  envelope(o, t, vol, dur);
+}
+function hiss(t, cutoff, vol, dur){
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+  src.buffer = noise;
+  f.type = 'highpass';
+  f.frequency.value = cutoff;
+  envelope(src, t, vol, dur, f);
+}
+const kick = (t, v) => tone(t, 160, .7 * v, .13, 'sine', 55);
+const snare = (t, v) => { tone(t, 210, .35 * v, .07, 'triangle'); hiss(t, 1300, .45 * v, .1); };
+const hat = (t, v) => hiss(t, 6800, .4 * v, .045);
+const ride = (t, v) => { tone(t, 3150, .1 * v, .14, 'triangle'); tone(t, 4700, .07 * v, .1); hiss(t, 8000, .08 * v, .12); };
+const tom = (t, v, freq, dur) => {
+  tone(t, freq * 1.3, .68 * v, dur, 'sine', freq);
+  tone(t, freq * 2, .16 * v, dur * .35, 'triangle', freq * 1.6);
+  hiss(t, 2500, .12 * v, .02);
+};
+const crash = (t, v) => { hiss(t, 3500, .38 * v, .95); hiss(t, 8500, .25 * v, .45); tone(t, 4300, .035 * v, .5, 'square'); tone(t, 5650, .03 * v, .4, 'square'); };
+const DRUM_VOICES = [kick, snare, hat, ride,
+  (t, v) => tom(t, v, 196, .2), (t, v) => tom(t, v, 147, .24), (t, v) => tom(t, .75 * v, 105, .28), crash];
+/* клик метронома из тренажёра нот: синус с быстрым падением высоты */
+function click(t, from, to, v){
+  const o = ctx.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + .02);
+  envelope(o, t, v, .03);
+}
+const VOICES = {
+  daw1:(t,v) => click(t, 2500, 1000, v),
+  daw2:(t,v) => click(t, 1200, 500, v),
+  wood_sticks:(t,v) => { tone(t, 2100, .55*v, .025, 'triangle'); hiss(t, 3000, .35*v, .018); },
+  empty_wood:(t,v) => { tone(t, 640, .8*v, .07); tone(t, 960, .25*v, .04, 'triangle'); },
+  mechanical:(t,v) => { tone(t, 1650, .3*v, .016, 'square'); hiss(t, 4200, .35*v, .014); },
+  metallic:(t,v) => { tone(t, 1180, .22*v, .11, 'square'); tone(t, 1780, .2*v, .12, 'triangle'); tone(t, 2650, .12*v, .09); },
+  kick, snare,
+  tom1:(t,v) => tom(t, v, 196, .2),
+  tom2:(t,v) => tom(t, v, 147, .24),
+  floor_tom:(t,v) => tom(t, .75 * v, 105, .28),
+  hi_hats:hat, ride:(t,v) => ride(t, 2.4 * v), crash
+};
+const sound = (slot, t, v = 1) => (VOICES[soundId(S.sounds[slot])] || VOICES.wood_sticks)(t, v);
+
+/* ---------- движок ---------- */
+let playing = false, step = 0, bar = 1, nextTime = 0, countLeft = 0, countTotal = 0, ending = false;
+let events = [], startedAt = 0, typed = false, swing = null, swingDir = 1, playStart = null;
+const MUTE_DEFAULTS = {on:false, chance:25, len:1, gap:2, lead:1, random:false};
+const MUTE_LIMITS = {chance:[10,75], len:[1,16], gap:[0,32], lead:[1,16]};
+const muteCfg = () => S.beatMute[S.mode] || (S.beatMute[S.mode] = {...MUTE_DEFAULTS});
+let muted = false, muteLeft = 0, muteRun = 0, muteBars = 0, silentBus = null;
+let drumStart = null;  /* отмеченное место, с которого начнёт СТАРТ */
+let drumPos = null;   /* что сейчас играет в сетке барабанов */
+let songRun = null, setRun = null;   /* выбранная песня и сет-лист */
+
+const at = (t, fn) => events.push({t, fn});
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+const barBeats = () => S.mode === 'standard' ? S.beats : S.mode === 'pattern' ? S.pBeats : 4;
+
+function clearMarks(){
+  $$('.now').forEach(e => e.classList.remove('now'));
+  $$('.dot').forEach(e => e.classList.remove('a', 'b'));
+}
+/* доля начинается на этом шаге? в полиритме долями считаются доли голоса привязки (для «к такту» — голоса A) */
+function beatStarts(i){
+  const every = S.mode === 'standard' ? SUBS[S.subdivision - 1].w.length : S.mode === 'drums' ? STEPS / 4
+    : S.mode === 'pattern' ? S.pSub : totalSteps() / (S.polyRef === 'b' ? S.polyB : S.polyA);
+  return i % every === 0;
+}
+/* решение на долю: звучит она или нет; первые такты всегда со звуком */
+function nextMuteBeat(){
+  const m = muteCfg();
+  if (!m.on){ muted = false; muteLeft = 0; muteRun++; }
+  else if (muteLeft > 0){ muted = true; muteLeft--; }
+  else if (muteBars > m.lead && muteRun >= m.gap && Math.random() * 100 < m.chance){
+    muted = true;
+    muteLeft = (m.random ? 1 + Math.floor(Math.random() * m.len) : m.len) - 1;
+    muteRun = 0;
+  } else { muted = false; muteRun++; }
+}
+const cover = on => $('#cover').classList.toggle('hidden', !on);
+function resetMute(){ muted = false; muteLeft = 0; cover(false); }
+$('#cover').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!playing) return;
+  stop();
+  cover(true);   /* плашка остаётся до отпускания, чтобы касание не нажало кнопку под ней */
+  const off = () => { window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off); setTimeout(() => cover(false), 60); };
+  window.addEventListener('pointerup', off);
+  window.addEventListener('pointercancel', off);
+});
+function mark(scope, ...elements){
+  $$(scope).forEach(e => e.classList.remove('now'));
+  elements.forEach(e => e && e.classList.add('now'));
+}
+function pulse(t, dur){
+  at(t, () => { swingDir = -swingDir; swing = {t, dur, dir:swingDir}; });
+}
+
+const totalSteps = () => S.mode === 'standard' ? S.beats * SUBS[S.subdivision - 1].w.length
+  : S.mode === 'drums' ? STEPS : S.mode === 'pattern' ? S.pBeats * S.pSub : S.polyA * S.polyB / gcd(S.polyA, S.polyB);
+
+function scheduleStep(){
+  const t = nextTime, beat = 60 / S.bpm;
+
+  if (countLeft > 0){
+    const n = countTotal - countLeft + 1;
+    sound(n === 1 ? 'accent' : 'normal', t);
+    at(t, () => { $('#playBtn').textContent = S.mode === 'standard' ? n : 'СТОП (' + n + ')'; $('#playBtn').classList.add('counting'); });
+    pulse(t, beat);
+    countLeft--;
+    nextTime += beat;
+    return;
+  }
+
+  if (playStart === null) playStart = t;
+  if (S.timerOn && S.timerUnit === 'min'){
+    const end = playStart + S.timerMin * 60;
+    if (t >= end - .001){ ending = true; at(end + .15, stop); return; }
+  }
+  if (step >= totalSteps()){
+    step = 0;
+    bar++;
+    if (S.timerOn && S.timerUnit === 'bars' && bar > S.timerBars){ ending = true; at(t, stop); return; }
+    if (S.trainerOn && (bar - 1) % S.trainerBars === 0 && S.bpm < S.trainerMax){
+      setBpm(Math.min(S.trainerMax, S.bpm + S.trainerStep), false);
+    }
+    if (songRun){
+      if (songRun.done + 1 < songRun.parts[songRun.idx].bars) songRun.done++;
+      else if (songRun.idx + 1 < songRun.parts.length){
+        songRun.idx++; songRun.done = 0;
+        applyData(partData(songRun.parts[songRun.idx]));
+        at(t, refreshUI);
+      } else { ending = true; at(t, stop); return; }
+      at(t, renderNow);
+    }
+  }
+  const total = totalSteps();
+  let dur;
+  const now = bar, i = step;
+  if (i === 0){
+    muteBars++;
+    at(t, () => { $('#barCounter').textContent = now; $('#playBtn').textContent = 'СТОП'; $('#playBtn').classList.remove('counting'); });
+  }
+  if (beatStarts(i)){
+    nextMuteBeat();
+    const silent = muted;
+    at(t, () => cover(silent));
+  }
+  const out = bus;
+  if (muted) bus = silentBus || (silentBus = ctx.createGain());   /* никуда не подключён — тишина */
+  const sec = 60 / S.bpm;   /* тренер мог только что изменить темп */
+
+  if (S.mode === 'standard'){
+    const w = SUBS[S.subdivision - 1].w, n = w.length, b = Math.floor(i / n), main = i % n === 0, state = S.beatStates[b];
+    if (state > 0){
+      if (main) sound(state === 2 ? 'accent' : 'normal', t);
+      else sound('quiet', t, .65);
+    }
+    if (main){
+      at(t, () => mark('.beat', $('#beats').children[b]));
+      pulse(t, sec);
+    }
+    dur = sec * w[i % n] / w.reduce((a, c) => a + c);
+  } else if (S.mode === 'drums'){
+    const n = (songRun ? songRun.done : bar - 1) % S.bars;
+    for (const k of S.shown) if (S.drums[k][n * STEPS + i]) DRUM_VOICES[k](t, 1);
+    at(t, () => {
+      const page = $$('#drumGrid .drum-page')[n];
+      mark('.cell', ...(page ? page.querySelectorAll(`.cell[data-s="${i}"]`) : []));
+      mark('.beatnum', page && page.querySelectorAll('.beatnum')[Math.floor(i / 4)]);
+      drumPos = {t, dur:sec / 4, step:n * STEPS + i};
+      if (i === 0 && S.mode === 'drums' && !S.drumFollow && !$('#drumGrid .held')) showBar(n);
+    });
+    if (i % 4 === 0) pulse(t, sec);
+    dur = sec / 4;
+  } else if (S.mode === 'pattern'){
+    const b = Math.floor(i / S.pSub), s = i % S.pSub, level = S.pattern[b][s];
+    if (level === 3) sound('accent', t);
+    else if (level === 2) sound('normal', t, .9);
+    else if (level === 1) sound('quiet', t, .55);
+    at(t, () => {
+      const row = $('#patternGrid').children[b];
+      mark('.prow,.pc', row, row && row.querySelectorAll('.pc')[s]);
+    });
+    if (s === 0) pulse(t, sec);
+    dur = sec / S.pSub;
+  } else {
+    const everyA = total / S.polyA, everyB = total / S.polyB;
+    const cycle = sec * (S.polyRef === 'a' ? S.polyA : S.polyRef === 'b' ? S.polyB : 1);
+    const hitA = i % everyA === 0, hitB = i % everyB === 0;
+    if (hitA) sound('polyA', t, i === 0 ? 1 : .8);
+    if (hitB) sound('polyB', t, i === 0 ? 1 : .8);
+    if (hitA || hitB) at(t, () => {
+      const light = (id, cls, n) => Array.from($(id).children).forEach((e, k) => e.classList.toggle(cls, k === n));
+      if (hitA) light('#trackA', 'a', i / everyA);
+      if (hitB) light('#trackB', 'b', i / everyB);
+    });
+    if (i === 0) pulse(t, cycle);
+    dur = cycle / total;
+  }
+  bus = out;
+  step++;
+  nextTime += dur;
+}
+
+function runDue(){
+  if (!playing) return;
+  const heard = ctx.currentTime - (ctx.outputLatency || 0);
+  while (playing && events.length && events[0].t <= heard) events.shift().fn();
+}
+function tick(){
+  if (!playing) return;
+  const ahead = document.hidden ? 1.5 : .12;
+  if (nextTime < ctx.currentTime - .25) nextTime = ctx.currentTime + .05;  /* после сна устройства не догоняем пропущенное */
+  while (!ending && nextTime < ctx.currentTime + ahead) scheduleStep();
+  runDue();
+}
+function frame(){
+  if (!playing) return;
+  runDue();
+  if (!playing) return;
+  followDrums();
+  renderCountdown();
+  if (swing){
+    const p = clamp((ctx.currentTime - swing.t) / swing.dur, 0, 1);
+    $('#swingDot').style.left = (swing.dir > 0 ? p : 1 - p) * 100 + '%';
+  }
+  const sec = Math.floor((Date.now() - startedAt) / 1000);
+  $('#clock').textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  requestAnimationFrame(frame);
+}
+
+/* отсчёт до нуля, дальше — прибавление с плюсом; метроном не останавливает */
+function renderCountdown(){
+  const mmss = v => String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
+  const passed = playStart === null || !ctx ? 0 : Math.max(0, ctx.currentTime - (ctx.outputLatency || 0) - playStart);
+  const left = S.cdMin * 60 - passed;
+  $('#countdown').textContent = left > -1 ? mmss(Math.max(0, Math.ceil(left - .001))) : '+ ' + mmss(Math.floor(-left));
+}
+function showCountdown(){
+  $('#countdownPanel').classList.toggle('hidden', !S.cdOn);
+  $('#cdRow').classList.toggle('hidden', !S.cdOn);
+  renderCountdown();
+}
+
+/* непрерывная прокрутка: играющее место держится посередине, в начале и в конце сетка упирается в край */
+function followDrums(){
+  if (!S.drumFollow || S.mode !== 'drums' || !drumPos) return;
+  const sc = $('#drumGrid .scroller');
+  if (!sc || sc.matches('.dragging,.held')) return;
+  const p = clamp((ctx.currentTime - (ctx.outputLatency || 0) - drumPos.t) / drumPos.dur, 0, 1);
+  sc.scrollLeft = (drumPos.step + p) * barWidth(sc) / STEPS - sc.clientWidth / 2;
+}
+
+/* таймер в отдельном потоке, чтобы ритм не сбивался в свёрнутой вкладке */
+let timer;
+try {
+  const w = new Worker(URL.createObjectURL(new Blob(['let i;onmessage=e=>{clearInterval(i);if(e.data)i=setInterval(()=>postMessage(0),25)}'], {type:'text/javascript'})));
+  w.onmessage = tick;
+  timer = on => w.postMessage(on);
+} catch {
+  let id;
+  timer = on => { clearInterval(id); if (on) id = setInterval(tick, 25); };
+}
+
+const MOBILE = !!navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+$('#wakeRow').classList.toggle('hidden', !MOBILE);
+let wakeLock = null;
+async function keepAwake(){
+  try {
+    if (MOBILE && playing && S.wakeOn && !wakeLock && navigator.wakeLock && !document.hidden){
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+      if (!playing || !S.wakeOn) wakeLock.release();
+    } else if (wakeLock && (!playing || !S.wakeOn)) await wakeLock.release();
+  } catch {}
+}
+document.addEventListener('visibilitychange', keepAwake);
+
+function start(){
+  initAudio();
+  bus = ctx.createGain();
+  bus.connect(master);
+  playing = true; ending = false; step = 0; bar = 1; events = []; swing = null; playStart = null;
+  if (songRun){
+    songRun.parts = songParts(songRun.name) || songRun.parts;
+    songRun.idx = songRun.done = 0;
+    applyData(partData(songRun.parts[0]));
+    refreshUI(); renderNow();
+  }
+  if (S.mode === 'drums' && drumStart && drumStart.n < S.bars) seek(drumStart);
+  countTotal = countLeft = S.countIn ? S.countBeats : 0;
+  resetMute(); muteBars = 0; muteRun = muteCfg().gap;
+  nextTime = ctx.currentTime + .06;
+  startedAt = Date.now();
+  $('#barCounter').textContent = bar;
+  $('#playBtn').textContent = 'СТОП';
+  $('#playBtn').classList.add('on');
+  renderCountdown();
+  timer(true); tick(); requestAnimationFrame(frame); keepAwake();
+}
+function stop(){
+  playing = false;
+  timer(false);
+  events = [];
+  playStart = null;
+  drumPos = null;
+  if (bus) bus.disconnect();
+  resetMute();
+  clearMarks();
+  $('#swingDot').style.left = '0';
+  $('#playBtn').textContent = 'СТАРТ';
+  $('#playBtn').classList.remove('on', 'counting');
+  keepAwake();
+}
+const toggle = () => playing ? stop() : start();
+/* переход на долю в сетке барабанов: такт n, шаг i */
+function seek({n, i}){
+  step = i;
+  bar += n - (bar - 1) % S.bars;
+  if (songRun) songRun.done = Math.min(n, songRun.parts[songRun.idx].bars - 1);
+}
+function playFrom(n, i){
+  drumStart = {n, i};
+  $$('#drumGrid .beatnum').forEach((b, k) => b.classList.toggle('mark', k === n * STEPS / 4 + i / 4));
+  if (!playing) return;
+  bus.disconnect();
+  bus = ctx.createGain();
+  bus.connect(master);
+  events = []; drumPos = null; ending = false;
+  resetMute();
+  clearMarks();
+  seek({n, i});
+  $('#barCounter').textContent = bar;
+  nextTime = ctx.currentTime + .05;
+  tick();
+}
+
+/* ---------- интерфейс ---------- */
+function setBpm(v, manual = true){
+  S.bpm = clamp(Math.round(v), 20, 300);
+  if (manual){ S.base = S.bpm; S.percent = 100; typed = false; }
+  if (manual || document.activeElement !== $('#bpmValue')) $('#bpmValue').value = S.bpm;
+  $('#bpmSlider').value = S.bpm;
+  renderPercent();
+  save();
+}
+function renderPercent(){
+  $$('#percentRow button').forEach(b => b.classList.toggle('on', +b.dataset.p === S.percent));
+}
+function setPercent(p){
+  S.percent = p;
+  setBpm(S.base * p / 100, false);
+}
+
+const PLAY_ICON = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>';
+function openMenu(anchor, options, current, pick, listen){
+  closeMenu();
+  const menu = el('div');
+  menu.id = 'menu';
+  options.forEach(([value, label]) => {
+    const b = el('button', value === current ? 'on' : '', label);
+    b.onclick = () => { closeMenu(); pick(value); };
+    if (!listen){ menu.appendChild(b); return; }
+    const row = menu.appendChild(el('div', 'mrow')), play = el('button');
+    play.innerHTML = PLAY_ICON;
+    play.setAttribute('aria-label', 'Прослушать: ' + label);
+    play.onclick = () => listen(value);
+    row.append(play, b);
+  });
+  if (listen){
+    const dim = document.body.appendChild(el('div'));
+    dim.id = 'dim';
+    /* закрываем по щелчку, а не по касанию — чтобы оно не нажало кнопку под затемнением.
+       Нажатие должно и начаться на затемнении: перо открывает список в момент касания, и щелчок от его отпускания попадает уже сюда */
+    let pressed = false;
+    dim.onpointerdown = () => { pressed = true; };
+    dim.onclick = () => { if (pressed) closeMenu(); };
+  }
+  document.body.appendChild(menu);
+  if (listen) menu.style.width = anchor.parentElement.offsetWidth + 14 + 'px';   /* список звуков ровно под кнопкой ▶ и полем */
+  const r = (listen ? anchor.parentElement : anchor).getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  const below = r.bottom + 6 + h <= innerHeight || r.top < h + 6;
+  menu.style.left = clamp(r.left + r.width / 2 - w / 2, 6, document.documentElement.clientWidth - w - 6) + scrollX + 'px';
+  menu.style.top = clamp(below ? r.bottom + 6 : r.top - h - 6, 6, Math.max(6, innerHeight - h - 6)) + scrollY + 'px';
+}
+function closeMenu(){ $('#menu')?.remove(); $('#dim')?.remove(); }
+
+function renderBeats(){
+  const box = $('#beats');
+  box.textContent = '';
+  for (let i = 0; i < S.beats; i++){
+    const b = el('button', 'beat s' + S.beatStates[i], i + 1);
+    b.onclick = () => openMenu(b, BEAT_TYPES.map(([v, l]) => [v, (i + 1) + ' — ' + l]), S.beatStates[i], v => {
+      S.beatStates[i] = v;
+      b.classList.remove('s0', 's1', 's2');
+      b.classList.add('s' + v);
+      save();
+    });
+    box.appendChild(b);
+  }
+}
+function renderDrums(){
+  ensureDrums();
+  const grid = $('#drumGrid');
+  const scrolled = grid.querySelector('.scroller')?.scrollLeft || 0;
+  grid.textContent = '';
+  $('#trackBtn').textContent = S.shown.length + ' ▾';
+  const wrap = grid.appendChild(el('div', 'drumwrap'));
+  const names = wrap.appendChild(el('div', 'names'));
+  const right = wrap.appendChild(el('div', 'drumright'));
+  const scroller = right.appendChild(el('div', 'scroller' + (S.drumFollow ? ' follow' : '')));
+  S.shown.forEach(k => names.appendChild(el('div', 'drum-name', TRACKS[k])));
+  for (let n = 0; n < S.bars; n++){
+    const page = scroller.appendChild(el('div', 'drum-page'));
+    const nums = page.appendChild(el('div', 'barnums'));
+    for (let q = 0; q < STEPS / 4; q++){
+      const num = nums.appendChild(el('button', 'beatnum', n * STEPS / 4 + q + 1));
+      num.setAttribute('aria-label', 'Играть с ' + num.textContent);
+      if (drumStart && drumStart.n === n && drumStart.i === q * 4) num.classList.add('mark');
+      num.onclick = () => playFrom(n, q * 4);
+    }
+    for (const k of S.shown){
+      const row = page.appendChild(el('div', 'drum-row'));
+      row.dataset.inst = k;
+      const steps = row.appendChild(el('div', 'steps'));
+      for (let s = 0; s < STEPS; s++){
+        const i = n * STEPS + s;
+        const c = el('button', 'cell' + (s % 4 ? '' : ' first') + (S.drums[k][i] ? ' on' : ''));
+        c.dataset.s = s;
+        c.setAttribute('aria-label', TRACKS[k] + ', такт ' + (n + 1) + ', шаг ' + (s + 1));
+        c.onclick = () => { S.drums[k][i] = S.drums[k][i] ? 0 : 1; c.classList.toggle('on', !!S.drums[k][i]); save(); };
+        steps.appendChild(c);
+      }
+    }
+  }
+  scroller.scrollLeft = scrolled;
+  dragScroll(scroller);
+}
+/* мышью и пером сетку тянем сами; пальцем на телефоне прокручивает сам браузер */
+function dragScroll(sc){
+  let swallow = 0;
+  sc.addEventListener('click', e => {
+    if (e.isTrusted && performance.now() < swallow){ e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  sc.addEventListener('pointerdown', e => {
+    if ((e.pointerType === 'touch' && !matchMedia('(pointer:fine)').matches) || e.button !== 0) return;
+    sc.classList.add('held');
+    const x = e.clientX, y = e.clientY, left = sc.scrollLeft, cell = e.target.closest('.cell,.beatnum');
+    let moved = false;
+    const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!moved && Math.hypot(ev.clientX - x, ev.clientY - y) < 8) return;
+      moved = true;
+      sc.classList.add('dragging');
+      sc.scrollLeft = left - (ev.clientX - x);
+    };
+    const end = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      sc.classList.remove('dragging', 'held');
+      if (ev.type === 'pointercancel') return;    /* браузер сам начал прокрутку */
+      if (moved && !S.drumFollow){
+        const dx = ev.clientX - x, from = Math.round(left / barWidth(sc));
+        const to = Math.abs(dx) > 40 && Math.round(sc.scrollLeft / barWidth(sc)) === from ? from - Math.sign(dx) : Math.round(sc.scrollLeft / barWidth(sc));
+        showBar(clamp(to, 0, S.bars - 1));
+      } else if (!moved && e.pointerType === 'pen' && cell) cell.click();
+      if (moved || e.pointerType === 'pen') swallow = performance.now() + 500;
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  });
+}
+const barWidth = scroller => scroller.children.length > 1 ? scroller.children[1].offsetLeft - scroller.children[0].offsetLeft : 1;
+const viewedBar = () => { const sc = $('#drumGrid .scroller'); return sc ? clamp(Math.round(sc.scrollLeft / barWidth(sc)), 0, S.bars - 1) : 0; };
+function showBar(n){
+  const sc = $('#drumGrid .scroller');
+  if (sc && sc.children[n]) sc.scrollTo({left:n * barWidth(sc), behavior:'smooth'});
+}
+function openTracks(){
+  closeMenu();
+  const menu = el('div', 'tracks');
+  menu.id = 'menu';
+  TRACKS.forEach((name, k) => {
+    const b = el('button', S.shown.includes(k) ? 'on' : '');
+    b.append(el('i', 'tick'), el('span', '', name));
+    b.setAttribute('aria-pressed', S.shown.includes(k));
+    b.onclick = () => {
+      S.shown = S.shown.includes(k) ? S.shown.filter(x => x !== k) : [...S.shown, k].sort((x, y) => x - y);
+      b.classList.toggle('on');
+      b.setAttribute('aria-pressed', S.shown.includes(k));
+      renderDrums(); save();
+    };
+    menu.appendChild(b);
+  });
+  document.body.appendChild(menu);
+  const r = $('#trackBtn').getBoundingClientRect();
+  menu.style.left = clamp(r.right - menu.offsetWidth, 6, document.documentElement.clientWidth - menu.offsetWidth - 6) + scrollX + 'px';
+  menu.style.top = r.bottom + 6 + scrollY + 'px';
+}
+function renderPattern(){
+  const grid = $('#patternGrid');
+  grid.textContent = '';
+  for (let b = 0; b < S.pBeats; b++){
+    const row = grid.appendChild(el('div', 'prow'));
+    row.appendChild(el('span', '', b + 1));
+    const cells = row.appendChild(el('div', 'pcells'));
+    for (let s = 0; s < S.pSub; s++){
+      const level = S.pattern[b][s];
+      const c = el('button', 'pc l' + level, HIT_TYPES[level][2]);
+      c.onclick = () => openMenu(c, HIT_TYPES.map(([v, l, icon]) => [v, icon + '  ' + l]), S.pattern[b][s], v => {
+        S.pattern[b][s] = v;
+        c.classList.remove('l0', 'l1', 'l2', 'l3');
+        c.classList.add('l' + v);
+        c.textContent = HIT_TYPES[v][2];
+        save();
+      });
+      cells.appendChild(c);
+    }
+  }
+}
+function renderPoly(){
+  [['A', S.polyA], ['B', S.polyB]].forEach(([name, n]) => {
+    $('#polyLabel' + name).textContent = n;
+    const track = $('#track' + name);
+    track.textContent = '';
+    for (let i = 0; i < n; i++) track.appendChild(el('div', 'dot', i + 1));
+  });
+}
+function renderSubs(){
+  $$('#subs button').forEach((b, k) => b.classList.toggle('on', k + 1 === S.subdivision));
+}
+function renderCounts(){
+  ['bars','beats','pBeats','pSub','polyA','polyB'].forEach(k => { $('#v-' + k).textContent = S[k]; });
+}
+
+const LIMITS = {bars:[1,16], beats:[1,16], pBeats:[1,16], pSub:[1,8], polyA:[1,16], polyB:[1,16]};
+function changeCount(key, d){
+  S[key] = clamp(S[key] + d, ...LIMITS[key]);
+  if (key === 'beats'){
+    while (S.beatStates.length < S.beats) S.beatStates.push(1);
+    S.beatStates.length = S.beats;
+    step = 0; renderBeats();
+  } else if (key === 'bars'){
+    renderDrums();
+    if (!playing) showBar(S.bars - 1);
+  } else if (key === 'pBeats' || key === 'pSub'){
+    while (S.pattern.length < S.pBeats) S.pattern.push([2]);
+    S.pattern.length = S.pBeats;
+    S.pattern = S.pattern.map(r => Array.from({length:S.pSub}, (_, i) => r[i] || 0));
+    step = 0; renderPattern();
+  } else { step = 0; renderPoly(); }
+  renderCounts();
+  save();
+}
+
+function showMode(m){
+  $$('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== m));
+  $('.playwrap').classList.toggle('pendulum', m === 'standard');
+  $('.swing').classList.toggle('hidden', m !== 'standard');
+  $('#modePanel').classList.toggle('hidden', m === 'drums');
+}
+function setMode(m){
+  S.mode = m;
+  showMode(m);
+  step = 0; events = []; swing = null; ending = false;
+  resetMute(); renderMute();
+  clearMarks(); closeMenu(); save();
+}
+
+/* пресеты: всё, что задаёт ритм */
+const PRESET_KEYS = ['mode','bpm','beats','beatStates','subdivision','kit','shown','bars','drums','pBeats','pSub','pattern','polyA','polyB','polyRef','sounds'];
+let presets = store.get(PKEY, []);
+const SKEY = KEY + '_songs', LKEY = KEY + '_sets';
+let songs = store.get(SKEY, []), sets = store.get(LKEY, []);
+let openSong = null, openSet = null;   /* что сейчас редактируется */
+
+const presetByName = n => presets.find(p => p.name === n);
+const partData = part => (presetByName(part.preset) || part).data;
+const songParts = n => { const parts = songs.find(x => x.name === n)?.parts; return parts && parts.length ? parts : null; };
+
+/* подставить ритм из пресета; выбранный процент темпа сохраняется */
+function applyData(data){
+  Object.assign(S, upgradeDrums(structuredClone(data)));
+  S.base = S.bpm;
+  S.bpm = clamp(Math.round(S.base * S.percent / 100), 20, 300);
+}
+function renderMute(){
+  const m = muteCfg();
+  $('#muteOn').checked = m.on;
+  $('#muteRandom').checked = m.random;
+  for (const k in MUTE_LIMITS) $('#mute' + k[0].toUpperCase() + k.slice(1)).value = m[k];
+  $('#muteRows').classList.toggle('hidden', !m.on);
+}
+function renderCountBeats(){ $$('#countBeats button').forEach(b => b.classList.toggle('on', +b.dataset.beats === S.countBeats)); }
+function refreshUI(){
+  showMode(S.mode);
+  renderMute();
+  closeMenu();
+  setBpm(S.bpm, false);
+  renderBeats(); renderDrums(); renderPattern(); renderPoly(); renderCounts(); renderSubs();
+  $('#polyRef').value = S.polyRef;
+  $$('[data-sound]').forEach(soundName);
+}
+function renderAll(){
+  setMode(S.mode);
+  refreshUI();
+}
+function loadData(data){
+  S.percent = 100;
+  applyData(data);
+  step = 0; renderAll();
+}
+function loadSong(name, parts){
+  songRun = {name, parts, idx:0, done:0};
+  loadData(partData(parts[0]));
+}
+
+function renderNow(){
+  $('#nowBar').classList.toggle('hidden', !songRun && !setRun);
+  const lines = [];
+  if (setRun) lines.push('Сет-лист «' + setRun.name + '»: ' + (setRun.pos + 1) + ' из ' + setRun.items.length + ' — ' + setRun.items[setRun.pos].name);
+  if (songRun) lines.push('Песня «' + songRun.name + '»: часть ' + (songRun.idx + 1) + ' из ' + songRun.parts.length
+    + ', такт ' + (songRun.done + 1) + ' из ' + songRun.parts[songRun.idx].bars);
+  $('#nowText').textContent = lines.join('\n');
+  ['#prevItem','#nextItem'].forEach(id => $(id).classList.toggle('hidden', !setRun));
+  $('#prevItem').disabled = !setRun || setRun.pos === 0;
+  $('#nextItem').disabled = !setRun || setRun.pos === setRun.items.length - 1;
+}
+function leaveRun(){ songRun = setRun = null; renderNow(); }
+function goSet(pos){
+  if (!setRun || pos < 0 || pos >= setRun.items.length) return;
+  const wasPlaying = playing;
+  if (playing) stop();
+  setRun.pos = pos;
+  const item = setRun.items[pos];
+  if (item.type === 'song') loadSong(item.name, songParts(item.name) || item.parts);
+  else { songRun = null; loadData((presetByName(item.name) || item).data); }
+  renderNow();
+  if (wasPlaying) start();
+}
+
+function button(text, label, action){
+  const b = el('button', '', text);
+  if (label){ b.setAttribute('aria-label', label); b.title = label; }
+  b.onclick = action;
+  return b;
+}
+function renderLibrary(){ renderPresets(); renderSongs(); renderSets(); }
+
+function renderPresets(){
+  const list = $('#presetList');
+  list.textContent = '';
+  if (!presets.length){ list.appendChild(el('div', 'hint', 'Пока нет сохранённых пресетов')); return; }
+  presets.forEach((p, i) => {
+    const row = list.appendChild(el('div', 'preset'));
+    const load = button(p.name + ' · ' + p.data.bpm + ' BPM', '', () => { leaveRun(); loadData(p.data); });
+    load.className = 'load';
+    row.append(load, button('✕', 'Удалить ' + p.name, () => {
+      if (confirm('Удалить пресет «' + p.name + '»?')){ presets.splice(i, 1); store.set(PKEY, presets); renderLibrary(); }
+    }));
+  });
+}
+
+/* строка «список выбора + ▲ ▼ ✕» в редакторе песни или сет-листа */
+function editorRow(items, i, choices, current, choose, extra, changed){
+  const row = el('div', 'part'), select = el('select');
+  select.setAttribute('aria-label', 'Пункт ' + (i + 1));
+  choices.forEach(([value, label]) => select.add(new Option(label, value)));
+  if (!choices.some(c => c[0] === current)) select.add(new Option(current.replace(/^\w+:/, '') + ' (удалён)', current));
+  select.value = current;
+  select.onchange = () => { choose(select.value); changed(); };
+  const move = d => { [items[i], items[i + d]] = [items[i + d], items[i]]; changed(); };
+  const up = button('▲', 'Выше', () => move(-1)), down = button('▼', 'Ниже', () => move(1));
+  up.disabled = i === 0;
+  down.disabled = i === items.length - 1;
+  row.append(select, ...extra, up, down, button('✕', 'Убрать', () => { items.splice(i, 1); changed(); }));
+  return row;
+}
+function libraryRow(list, title, onLoad, onEdit, onDelete, name){
+  const row = list.appendChild(el('div', 'preset'));
+  const load = button(title, '', onLoad);
+  load.className = 'load';
+  row.append(load, button('✎', 'Изменить ' + name, onEdit), button('✕', 'Удалить ' + name, onDelete));
+}
+
+function renderSongs(){
+  const list = $('#songList');
+  list.textContent = '';
+  if (!songs.length) list.appendChild(el('div', 'hint', 'Песня — это пресеты по порядку, каждый на своё число тактов'));
+  const changed = () => {
+    const parts = songRun && songs.find(x => x.name === songRun.name)?.parts;
+    if (parts){   /* открытую песню изменили — не выйти за её конец */
+      if (!parts.length) leaveRun();
+      else { songRun.parts = parts; songRun.idx = Math.min(songRun.idx, parts.length - 1); renderNow(); }
+    }
+    store.set(SKEY, songs); renderSongs(); renderSets();
+  };
+  songs.forEach((song, i) => {
+    libraryRow(list, song.name + ' · частей: ' + song.parts.length,
+      () => {
+        if (!song.parts.length){ openSong = song.name; renderSongs(); return; }
+        setRun = null; loadSong(song.name, song.parts); renderNow();
+      },
+      () => { openSong = openSong === song.name ? null : song.name; renderSongs(); },
+      () => {
+        if (!confirm('Удалить песню «' + song.name + '»?')) return;
+        songs.splice(i, 1);
+        if (songRun?.name === song.name) leaveRun();
+        changed();
+      }, song.name);
+    if (openSong !== song.name) return;
+    const box = list.appendChild(el('div', 'editor'));
+    if (!presets.length){ box.appendChild(el('div', 'hint', 'Сначала сохраните хотя бы один пресет на вкладке «Пресеты»')); return; }
+    const choices = presets.map(p => [p.name, p.name]);
+    song.parts.forEach((part, k) => {
+      const bars = el('input');
+      bars.type = 'number'; bars.min = 1; bars.max = 999; bars.value = part.bars;
+      bars.setAttribute('aria-label', 'Тактов');
+      bars.onchange = () => { part.bars = clamp(Math.round(+bars.value) || 4, 1, 999); changed(); };
+      box.appendChild(editorRow(song.parts, k, choices, part.preset,
+        n => { part.preset = n; part.data = structuredClone(presetByName(n).data); },
+        [bars, el('span', '', 'такт.')], changed));
+    });
+    box.appendChild(button('+ Добавить часть', '', () => {
+      const p = presets[0];
+      song.parts.push({preset:p.name, bars:4, data:structuredClone(p.data)});
+      changed();
+    }));
+  });
+}
+
+function renderSets(){
+  const list = $('#setList');
+  list.textContent = '';
+  if (!sets.length) list.appendChild(el('div', 'hint', 'Сет-лист — это пресеты и песни по порядку, переключаются кнопками ◀ ▶'));
+  const changed = () => { store.set(LKEY, sets); renderSets(); };
+  const choices = [...songs.filter(x => x.parts.length).map(x => ['song:' + x.name, 'Песня: ' + x.name]),
+                   ...presets.map(p => ['preset:' + p.name, 'Пресет: ' + p.name])];
+  const makeItem = key => {
+    const type = key.slice(0, key.indexOf(':')), name = key.slice(type.length + 1);
+    return type === 'song' ? {type, name, parts:structuredClone(songParts(name))} : {type, name, data:structuredClone(presetByName(name).data)};
+  };
+  sets.forEach((set, i) => {
+    libraryRow(list, set.name + ' · пунктов: ' + set.items.length,
+      () => {
+        if (!set.items.length){ openSet = set.name; renderSets(); return; }
+        setRun = {name:set.name, items:set.items, pos:0};
+        goSet(0);
+      },
+      () => { openSet = openSet === set.name ? null : set.name; renderSets(); },
+      () => {
+        if (!confirm('Удалить сет-лист «' + set.name + '»?')) return;
+        sets.splice(i, 1);
+        if (setRun?.name === set.name) leaveRun();
+        changed();
+      }, set.name);
+    if (openSet !== set.name) return;
+    const box = list.appendChild(el('div', 'editor'));
+    if (!choices.length){ box.appendChild(el('div', 'hint', 'Сначала сохраните пресет на вкладке «Пресеты»')); return; }
+    const edited = () => {   /* если этот сет-лист сейчас открыт, обновить его */
+      if (setRun?.name === set.name){
+        if (!set.items.length) leaveRun();
+        else { setRun.pos = Math.min(setRun.pos, set.items.length - 1); renderNow(); }
+      }
+      changed();
+    };
+    set.items.forEach((item, k) => {
+      box.appendChild(editorRow(set.items, k, choices, item.type + ':' + item.name,
+        key => { set.items[k] = makeItem(key); }, [], edited));
+    });
+    box.appendChild(button('+ Добавить', '', () => { set.items.push(makeItem(choices[0][0])); edited(); }));
+  });
+}
+
+$('#presetSave').onclick = () => {
+  const name = $('#presetName').value.trim() || 'Пресет ' + (presets.length + 1);
+  const data = structuredClone(Object.fromEntries(PRESET_KEYS.map(k => [k, S[k]])));
+  const same = presets.findIndex(p => p.name === name);
+  if (same >= 0) presets[same] = {name, data}; else presets.push({name, data});
+  store.set(PKEY, presets);
+  $('#presetName').value = '';
+  renderLibrary();
+};
+$('#songAdd').onclick = () => {
+  const name = $('#songName').value.trim() || 'Песня ' + (songs.length + 1);
+  if (!songs.some(x => x.name === name)) songs.push({name, parts:[]});
+  openSong = name;
+  store.set(SKEY, songs);
+  $('#songName').value = '';
+  renderSongs();
+};
+$('#setAdd').onclick = () => {
+  const name = $('#setName').value.trim() || 'Сет-лист ' + (sets.length + 1);
+  if (!sets.some(x => x.name === name)) sets.push({name, items:[]});
+  openSet = name;
+  store.set(LKEY, sets);
+  $('#setName').value = '';
+  renderSets();
+};
+$('#exportBtn').onclick = () => {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({app:KEY, presets, songs, sets}, null, 1)], {type:'application/json'}));
+  a.download = 'metronome_presets.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#importBtn').onclick = () => $('#importFile').click();
+/* записи с тем же названием заменяются, остальные остаются */
+function merge(list, incoming, valid){
+  incoming.filter(x => x && typeof x.name === 'string' && valid(x)).forEach(x => {
+    const i = list.findIndex(y => y.name === x.name);
+    if (i >= 0) list[i] = x; else list.push(x);
+  });
+}
+$('#importFile').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (d.app !== KEY || ![d.presets, d.songs, d.sets].every(Array.isArray)) throw 0;
+    merge(presets, d.presets, x => x.data && typeof x.data.bpm === 'number');
+    merge(songs, d.songs, x => Array.isArray(x.parts));
+    merge(sets, d.sets, x => Array.isArray(x.items));
+    store.set(PKEY, presets); store.set(SKEY, songs); store.set(LKEY, sets);
+    leaveRun(); renderLibrary();
+    alert('Загружено — пресетов: ' + d.presets.length + ', песен: ' + d.songs.length + ', сет-листов: ' + d.sets.length);
+  } catch {
+    alert('Это не файл пресетов этого метронома');
+  }
+};
+$$('[data-lib]').forEach(tab => tab.onclick = () => {
+  $$('[data-lib]').forEach(b => b.classList.toggle('on', b === tab));
+  $$('[data-libpanel]').forEach(p => p.classList.toggle('hidden', p.dataset.libpanel !== tab.dataset.lib));
+});
+$('#prevItem').onclick = () => goSet(setRun.pos - 1);
+$('#nextItem').onclick = () => goSet(setRun.pos + 1);
+$('#nowClose').onclick = leaveRun;
+
+/* ---------- события ---------- */
+$$('[data-mode]').forEach(b => b.onclick = () => {
+  const back = openScreen();
+  showScreen(null);
+  if (playing && b.dataset.mode !== S.mode) stop();
+  if (!back || b.dataset.mode !== S.mode) setMode(b.dataset.mode);   /* возврат на ту же вкладку не сбивает игру */
+});
+$$('[data-bpm]').forEach(b => b.onclick = () => setBpm(S.bpm + +b.dataset.bpm));
+$$('[data-count]').forEach(b => b.onclick = () => changeCount(b.dataset.count, +b.dataset.d));
+$('#bpmSlider').oninput = e => setBpm(+e.target.value);
+$('#playBtn').onclick = toggle;
+
+const PERCENTS = [50, 60, 65, 70, 75, 80, 85, 90, 95, 100];   /* клавиши 1–9, последняя — 0 */
+PERCENTS.forEach((p, k) => {
+  const b = $('#percentRow').appendChild(el('button', '', p + '%'));
+  b.dataset.p = p;
+  b.title = 'Клавиша ' + (k + 1) % 10;
+  b.onclick = () => setPercent(p);
+});
+
+/* ввод BPM с клавиатуры: Enter или щелчок мимо — применить, Esc — отменить */
+const bpmInput = $('#bpmValue');
+bpmInput.addEventListener('focus', () => { typed = false; setTimeout(() => bpmInput.select()); });
+bpmInput.addEventListener('input', () => { bpmInput.value = bpmInput.value.replace(/\D/g, ''); typed = true; });
+bpmInput.addEventListener('keydown', e => {
+  if (e.key === 'Escape') typed = false;
+  if (e.key === 'Enter' || e.key === 'Escape') bpmInput.blur();
+});
+bpmInput.addEventListener('blur', () => {
+  if (typed && bpmInput.value) setBpm(+bpmInput.value);
+  typed = false;
+  bpmInput.value = S.bpm;
+});
+
+let taps = [];
+function tap(){
+  const now = performance.now();
+  if (taps.length && now - taps[taps.length - 1] > 3200) taps = [];
+  taps.push(now);
+  if (taps.length > 5) taps.shift();
+  if (taps.length > 1) setBpm(60000 * (taps.length - 1) / (now - taps[0]));
+}
+$('#tapBtn').addEventListener('pointerdown', e => { if (e.button === 0) tap(); });
+$('#tapBtn').addEventListener('click', e => { if (e.detail === 0 && !e.pointerType) tap(); });  /* с клавиатуры */
+
+const SCREENS = {settings:['#gearBtn','#settingsPanel'], library:['#presetBtn','#presetPanel']};
+function showScreen(name){   /* без имени — обратно на вкладку */
+  for (const [key, [btn, panel]] of Object.entries(SCREENS)){
+    $('.app').classList.toggle(key, key === name);
+    $(panel).classList.toggle('hidden', key !== name);
+    $(btn).classList.toggle('on', key === name);
+  }
+}
+const openScreen = () => Object.keys(SCREENS).find(k => $('.app').classList.contains(k));
+for (const [key, [btn]] of Object.entries(SCREENS)) $(btn).onclick = () => showScreen(openScreen() === key ? null : key);
+
+/* прослушивание: отдельный выход, чтобы звук был слышен и без запуска метронома */
+function preview(id, slot){
+  initAudio();
+  const running = bus;
+  bus = previewBus;
+  VOICES[soundId(id)](ctx.currentTime + .02, slot === 'quiet' ? .65 : 1);
+  bus = running;
+}
+const soundName = b => { b.textContent = SOUNDS[soundId(S.sounds[b.dataset.sound])] || ''; };
+$$('[data-sound]').forEach(b => {
+  const slot = b.dataset.sound;
+  b.onclick = () => openMenu(b, Object.entries(SOUNDS), soundId(S.sounds[slot]),
+    id => { S.sounds[slot] = id; soundName(b); save(); }, id => preview(id, slot));
+});
+$$('[data-play]').forEach(b => b.onclick = () => preview(S.sounds[b.dataset.play], b.dataset.play));
+SUBS.forEach((sub, k) => {
+  const b = $('#subs').appendChild(el('button'));
+  b.innerHTML = '<i>' + noteIcon(sub) + '</i>';
+  b.appendChild(el('span', '', sub.name));
+  b.onclick = () => { S.subdivision = k + 1; step = 0; renderSubs(); save(); };
+});
+$('#polyRef').onchange = e => { S.polyRef = e.target.value; save(); };
+function applyTheme(){
+  if (!['black','white'].includes(S.theme)) S.theme = 'black';
+  document.documentElement.dataset.theme = S.theme;
+  $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  $('#themeSelect').value = S.theme;
+}
+$('#themeSelect').onchange = e => { S.theme = e.target.value; applyTheme(); save(); };
+applyTheme();
+let loudAllowed = false;   /* выше 150% — только после кнопки */
+function setVolume(v){
+  v = Math.round(v);
+  if (v < 150) loudAllowed = false;
+  if (!loudAllowed && v > 150) $('#volUnlock').classList.remove('hidden');
+  else if (v < 150) $('#volUnlock').classList.add('hidden');
+  S.volume = clamp(v, 0, loudAllowed ? 250 : 150);
+  $('#volume').value = $('#volumeNum').value = S.volume;
+  $('#volRow').classList.toggle('loud', S.volume > 100);
+  applyVolume();
+  save();
+}
+$('#volUnlock').onclick = () => { loudAllowed = true; $('#volUnlock').classList.add('hidden'); };
+$('#volume').oninput = e => setVolume(+e.target.value);
+$('#volumeNum').onchange = e => setVolume(e.target.value.trim() === '' || isNaN(e.target.value) ? S.volume : +e.target.value);
+$('#volumeNum').onfocus = e => setTimeout(() => e.target.select());
+$('#volumeNum').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+setVolume(S.volume);
+
+['countIn','wakeOn','trainerOn','timerOn','drumFollow'].forEach(k => {
+  const box = $('#' + k);
+  const sync = () => {
+    $('#trainerRow').classList.toggle('hidden', !S.trainerOn);
+    $('#timerRow').classList.toggle('hidden', !S.timerOn);
+  };
+  box.checked = S[k];
+  box.onchange = () => { S[k] = box.checked; sync(); save(); if (k === 'wakeOn') keepAwake(); if (k === 'drumFollow') renderDrums(); };
+  sync();
+});
+const minInput = $('#timerMin'), unitSelect = $('#timerUnit');
+const showUnit = () => {
+  $('#timerBars').classList.toggle('hidden', S.timerUnit !== 'bars');
+  minInput.classList.toggle('hidden', S.timerUnit !== 'min');
+};
+unitSelect.value = S.timerUnit;
+unitSelect.onchange = () => { S.timerUnit = unitSelect.value; showUnit(); save(); };
+minInput.value = S.timerMin;
+minInput.onchange = () => {
+  S.timerMin = clamp(parseFloat(minInput.value.replace(',', '.')) || DEFAULTS().timerMin, .05, 999);
+  minInput.value = S.timerMin;
+  save();
+};
+showUnit();
+$('#cdOn').checked = S.cdOn;
+$('#cdOn').onchange = e => { S.cdOn = e.target.checked; showCountdown(); save(); };
+$('#cdMin').value = S.cdMin;
+$('#cdMin').onchange = e => {
+  S.cdMin = clamp(parseFloat(e.target.value.replace(',', '.')) || DEFAULTS().cdMin, .05, 999);
+  e.target.value = S.cdMin;
+  renderCountdown(); save();
+};
+showCountdown();
+$('#muteOn').onchange = e => { muteCfg().on = e.target.checked; if (!e.target.checked) resetMute(); renderMute(); save(); };
+$('#muteRandom').onchange = e => { muteCfg().random = e.target.checked; save(); };
+for (const [k, [lo, hi]] of Object.entries(MUTE_LIMITS)){
+  const input = $('#mute' + k[0].toUpperCase() + k.slice(1));
+  input.onchange = () => {
+    const v = parseInt(input.value, 10);
+    if (!Number.isNaN(v)) muteCfg()[k] = clamp(v, lo, hi);
+    renderMute(); save();
+  };
+}
+$$('#countBeats button').forEach(b => b.onclick = () => {
+  S.countBeats = +b.dataset.beats;
+  S.countIn = $('#countIn').checked = true;
+  renderCountBeats(); save();
+});
+renderCountBeats();
+const FOLDS = [['#modePanel', '#modeHead', 'modeOpen'], ['#bottomPanel', '#menuHead', 'menuOpen']];
+FOLDS.forEach(([panel, head, key]) => {
+  const render = () => {
+    $(panel).classList.toggle('closed', !S[key]);
+    $(head).setAttribute('aria-expanded', S[key]);
+  };
+  $(head).onclick = () => { S[key] = !S[key]; render(); save(); };
+  render();
+});
+['trainerStep','trainerBars','trainerMax','timerBars'].forEach(k => {
+  const input = $('#' + k);
+  input.value = S[k];
+  input.onchange = () => {
+    S[k] = clamp(Math.round(+input.value) || DEFAULTS()[k], +input.min, +input.max);
+    input.value = S[k];
+    save();
+  };
+});
+
+const drumSelect = $('#drumPreset');
+drumSelect.add(new Option('Загрузить ритм…', ''));
+Object.keys(DRUM_PRESETS).forEach(n => drumSelect.add(new Option(n, n)));
+drumSelect.onchange = () => {
+  if (drumSelect.value){ const from = viewedBar() * STEPS; presetRows(drumSelect.value).forEach((row, k) => {
+      S.drums[k].splice(from, STEPS, ...row);
+      if (row.includes(1) && !S.shown.includes(k)) S.shown = [...S.shown, k].sort((x, y) => x - y);
+    }); renderDrums(); save(); }
+  drumSelect.value = '';
+};
+$('#trackBtn').onclick = openTracks;
+$('#drumClear').onclick = () => { S.drums.forEach(r => r.fill(0)); renderDrums(); save(); };
+$('#patternClear').onclick = () => { S.pattern.forEach(r => r.fill(0)); renderPattern(); save(); };
+[[3,2],[4,3],[5,3],[5,4],[7,4]].forEach(([a, b]) => {
+  const chip = $('#polyChips').appendChild(el('button', '', a + ':' + b));
+  chip.onclick = () => { S.polyA = a; S.polyB = b; step = 0; renderPoly(); renderCounts(); save(); };
+});
+
+window.addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefault(); }, true);  /* Tab отключён */
+
+/* пробел — СТАРТ / СТОП */
+const isSpace = e => e.code === 'Space' && !e.target.matches('input[type=text],input[type=number]');
+/* после выбора список отпускается, чтобы клавиши снова управляли метрономом */
+document.addEventListener('change', e => { if (e.target.matches('select')) e.target.blur(); });
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeMenu();
+  if (setRun && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.matches('input,select')){
+    e.preventDefault();
+    goSet(setRun.pos + (e.key === 'ArrowRight' ? 1 : -1));
+  }
+  if (isSpace(e)){ e.preventDefault(); if (!e.repeat) toggle(); }
+  /* 1–9 и 0 — проценты темпа; пока идёт ввод в поле, не срабатывают */
+  if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat
+      && !e.target.matches('input[type=text],input[type=number],select')) setPercent(PERCENTS[(+e.key + 9) % 10]);
+});
+window.addEventListener('keyup', e => { if (isSpace(e)) e.preventDefault(); });
+window.addEventListener('resize', closeMenu);
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu,#dim')) closeMenu(); }, true);
+
+document.addEventListener('pointerup', () => { if (ctx && ctx.state !== 'running') ctx.resume(); }, true);
+
+/* перо планшета: нажатие срабатывает сразу при касании */
+let penTarget = null, penTime = 0;
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'pen' || e.button !== 0) return;
+  const t = e.target.closest('button,input[type=checkbox]');
+  if (!t || t.disabled || t.closest('.scroller') || ['tapBtn','importBtn','exportBtn'].includes(t.id)) return;
+  e.preventDefault();
+  penTarget = t; penTime = performance.now();
+  if (document.activeElement.matches('input[type=text],input[type=number]')) document.activeElement.blur();
+  t.click();
+}, true);
+document.addEventListener('click', e => {
+  if (e.isTrusted && penTarget && performance.now() - penTime < 700 && (penTarget.contains(e.target) || e.target.id === 'dim')){
+    penTarget = null;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+}, true);
+
+renderAll();
+renderLibrary();
+</script>
+</body>
+</html>
