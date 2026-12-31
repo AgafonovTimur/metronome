@@ -303,7 +303,7 @@ input[type=checkbox],.tick{appearance:none;-webkit-appearance:none;width:18px;he
 input[type=checkbox]:checked,.on>.tick{background:var(--accent);border-color:var(--accent)}
 input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid var(--on-accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
 /* настройки и пресеты — отдельные экраны, как вкладки: всё под верхней строкой скрывается */
-/* клавиша Z (Я): только темп, СТАРТ и сам ритм */
+/* правая кнопка мыши: только темп, СТАРТ и сам ритм */
 .app.zen>:not(.tempo):not([data-panel]):not(#countdownPanel),
 .app.zen [data-panel=standard]>.hint,
 .app.zen [data-panel=drums]>.row,
@@ -577,7 +577,7 @@ const DEFAULTS = () => ({
   sounds:{accent:'wood_sticks', normal:'snare', quiet:'hi_hats', polyA:'wood_sticks', polyB:'snare'},
   theme:'black', volume:47, volV:2, countIn:false, countBeats:4, beatMute:{}, wakeOn:true, drumFollow:false, menuOpen:true, modeOpen:true,
   trainerOn:false, trainerStep:5, trainerBars:4, trainerMax:180,
-  timerOn:false, timerBars:16, timerUnit:'bars', timerMin:1, zooms:{}, bpmFont:177, cdOn:false, cdMin:1
+  timerOn:false, timerBars:16, timerUnit:'bars', timerMin:1, bpms:{}, zooms:{}, bpmFont:177, cdOn:false, cdMin:1
 });
 
 /* на диск пишем через 3 секунды после последнего изменения; при закрытии и обновлении страницы — сразу */
@@ -771,6 +771,7 @@ function nextMuteBeat(){
 const cover = on => $('#cover').classList.toggle('hidden', !on);
 function resetMute(){ muted = false; muteLeft = 0; cover(false); }
 $('#cover').addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
   e.preventDefault();
   if (!playing) return;
   stop();
@@ -1053,7 +1054,7 @@ function openMenu(anchor, options, current, pick, listen, look){
     play.onclick = () => listen(value);
     row.append(play, b);
   });
-  if (listen){
+  if (listen || look?.dim){
     const dim = document.body.appendChild(el('div'));
     dim.id = 'dim';
     /* закрываем по щелчку, а не по касанию — чтобы оно не нажало кнопку под затемнением.
@@ -1238,6 +1239,12 @@ function shiftSub(d){
   const i = SUB_ORDER.indexOf(S.subdivision - 1);
   setSub(SUB_ORDER[(i + d + SUB_ORDER.length) % SUB_ORDER.length]);
 }
+const COUNT_KEYS = {
+  standard:{KeyQ:['beats',-1], KeyW:['beats',1]},
+  drums:   {KeyQ:['bars',-1], KeyW:['bars',1]},
+  pattern: {KeyQ:['pBeats',-1], KeyW:['pBeats',1], KeyA:['pSub',-1], KeyS:['pSub',1]},
+  poly:    {KeyQ:['polyA',-1], KeyW:['polyA',1], KeyA:['polyB',-1], KeyS:['polyB',1]}
+};
 function renderCounts(){
   ['bars','beats','pBeats','pSub','polyA','polyB'].forEach(k => { $('#v-' + k).textContent = S[k]; });
 }
@@ -1572,13 +1579,20 @@ $$('[data-mode]').forEach(b => b.onclick = () => {
   const back = openScreen();
   showScreen(null);
   if (playing && b.dataset.mode !== S.mode) stop();
-  if (!back || b.dataset.mode !== S.mode) setMode(b.dataset.mode);   /* возврат на ту же вкладку не сбивает игру */
+  if (b.dataset.mode !== S.mode){
+    /* темп у каждой вкладки свой; вкладка, где его ещё не меняли, берёт текущий */
+    const next = S.bpms[b.dataset.mode] ?? S.bpm;
+    S.bpms = {...S.bpms, [S.mode]:S.bpm, [b.dataset.mode]:next};
+    setMode(b.dataset.mode);
+    setBpm(next);
+  } else if (!back) setMode(b.dataset.mode);   /* возврат на ту же вкладку не сбивает игру */
 });
 $$('[data-bpm]').forEach(b => b.onclick = () => setBpm(S.bpm + +b.dataset.bpm));
 $$('[data-count]').forEach(b => b.onclick = () => changeCount(b.dataset.count, +b.dataset.d));
 /* если палец, перо или мышь проехали по кнопке — это свайп, а не нажатие */
 let swiped = false;
 $('#playBtn').addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
   const x = e.clientX, y = e.clientY, sx = scrollX, sy = scrollY;
   swiped = false;
   const check = ev => {
@@ -1649,7 +1663,7 @@ $$('[data-sound]').forEach(b => {
 });
 $$('[data-play]').forEach(b => b.onclick = () => preview(S.sounds[b.dataset.play], b.dataset.play));
 $('#subBtn').onclick = () => openMenu($('#playBtn'), SUB_ORDER.map(k => [k, SUBS[k].name]), S.subdivision - 1, setSub, null,
-  {cls:'rhythms', decorate:(b, k) => { b.innerHTML = noteIcon(SUBS[k]); b.appendChild(el('span', '', SUBS[k].name)); }});
+  {cls:'rhythms', dim:true, decorate:(b, k) => { b.innerHTML = noteIcon(SUBS[k]); b.appendChild(el('span', '', SUBS[k].name)); }});
 $('#polyRef').onchange = e => { S.polyRef = e.target.value; save(); };
 function applyTheme(){
   if (!['black','white'].includes(S.theme)) S.theme = 'black';
@@ -1785,13 +1799,16 @@ window.addEventListener('keydown', e => {
   const field = e.target.matches('input,select');
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !field && !e.ctrlKey && !e.altKey && !e.metaKey){
     e.preventDefault();
-    setBpm(S.bpm + (e.key === 'ArrowUp' ? 5 : -5));
+    setBpm(S.bpm + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 1 : 5));
   }
   const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
   if (S.mode === 'standard' && !field && !e.ctrlKey && !e.altKey && !e.metaKey){
     if (digit !== undefined && !e.shiftKey) setSub(SUB_ORDER[(+digit + 9) % 10]);
     else if (!setRun && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ e.preventDefault(); shiftSub(e.key === 'ArrowRight' ? 1 : -1); }
   }
+  /* Q/W и A/S (й/ц и ф/ы) — меньше/больше на своей вкладке */
+  const count = COUNT_KEYS[S.mode]?.[e.code];
+  if (count && !field && !e.ctrlKey && !e.altKey && !e.metaKey){ e.preventDefault(); changeCount(...count); }
   if (setRun && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.matches('input,select')){
     e.preventDefault();
     goSet(setRun.pos + (e.key === 'ArrowRight' ? 1 : -1));
@@ -1803,17 +1820,23 @@ window.addEventListener('keydown', e => {
       && !e.target.matches('input[type=text],input[type=number],select')){
     e.preventDefault(); setZoom(minus && e.shiftKey ? 100 : tabZoom() + (plus ? 5 : -5));
   }
-  /* та же клавиша в русской раскладке даёт «я» */
-  if (e.code === 'KeyZ' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat
-      && !e.target.matches('input[type=text],input[type=number],select')){
-    showScreen(null);
-    closeMenu();
-    $('.app').classList.toggle('zen');
-  }
 });
 window.addEventListener('keyup', e => { if (isSpace(e)) e.preventDefault(); });
 window.addEventListener('resize', closeMenu);
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu,#dim')) closeMenu(); }, true);
+/* правая кнопка мыши (или кнопка пера) — только главное и обратно; долгое касание пальцем ничего не делает */
+let menuWasOpen = false, lastPointer = 'mouse';
+document.addEventListener('pointerdown', e => { lastPointer = e.pointerType; menuWasOpen = !!$('#menu'); }, true);
+document.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if ((e.pointerType || lastPointer) === 'touch') return;
+  const wasOpen = menuWasOpen || !!$('#menu');
+  menuWasOpen = false;
+  closeMenu();
+  if (wasOpen) return;                     /* открытый список правый щелчок только закрывает */
+  showScreen(null);
+  $('.app').classList.toggle('zen');
+});
 
 document.addEventListener('pointerup', () => { if (ctx && ctx.state !== 'running') ctx.resume(); }, true);
 
