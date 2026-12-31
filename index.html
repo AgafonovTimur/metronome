@@ -45,6 +45,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:"PT Sans",Arial,system-ui,sans-serif;padding:14px 10px 30px;-webkit-tap-highlight-color:transparent}
+/* масштаб (на компьютере за 100 % принято увеличение в 1,5 раза) ставит applyZoom() */
 .app{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px}
 .hidden{display:none!important}
@@ -75,28 +76,29 @@ svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-l
 /* значки вкладок: закрашенные, в цвет текста вкладки */
 svg.tabico{width:42px;height:36px;fill:currentColor;stroke:none}
 
-.bpm-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:12px}
+.bpm-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
 .bpm-row .side{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .bpm-row .side.left{justify-content:flex-end}
-.bpm-row{--sq:min(56px, calc((100vw - 188px) / 4))}
-.bpm-row .side button[data-bpm],.bpm-row .side #tapBtn{width:var(--sq);height:var(--sq);padding:0;font-size:17px}
-.bpm-row .side #tapBtn{width:calc(var(--sq) * 2);font-size:15px}
+/* кнопки темпа — квадраты один над другим, «-» и «+» сверху */
+.bpm-row .side{flex-direction:column;flex-wrap:nowrap;justify-content:center;gap:10px}
+.bpm-row .side.left{flex-direction:column-reverse;align-items:flex-start;padding-left:max(0px, calc((100% - 110px) / 2))}
+.bpm-row .side:not(.left){align-items:flex-end;padding-right:max(0px, calc((100% - 110px) / 2))}
+.bpm-row .side button[data-bpm]{width:96px;height:96px;flex:none;padding:0;font-size:47px;line-height:1;border-radius:18px}
+#tapBtn{width:100%;height:56px;font-size:17px}
 #playBtn{width:100%;height:92px}
+@media (pointer:fine){#playBtn{touch-action:none}}
 /* полосы прокрутки страницы не видно, сама прокрутка работает */
 html{scrollbar-width:none}
 html::-webkit-scrollbar{display:none}
 .bpm-num{text-align:center;min-width:100px}
-#bpmValue{display:block;width:134px;margin:0 auto;padding:0;background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;text-align:center;font-size:77px;font-weight:700;line-height:1;color:var(--bright);font-variant-numeric:tabular-nums;cursor:text}
-#bpmValue:hover{border-bottom-color:var(--border)}
-#bpmValue:focus{outline:0;border-bottom-color:var(--accent)}
-#playBtn{min-width:104px;padding:13px 18px;font-size:15px;letter-spacing:1.5px;color:var(--bright)}
-.percent{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:10px}
-.percent button{padding:6px 2px;font-size:12px}
-.percent button.on{background:var(--btn-on);color:var(--on-accent)}
+#bpmValue{display:block;width:1.8em;margin:0 auto;padding:0;background:transparent;border:0;border-radius:0;text-align:center;font-size:var(--bpmfs,177px);font-weight:700;line-height:1;color:var(--bright);font-variant-numeric:tabular-nums;cursor:text}
+#bpmValue:focus{outline:0}
+#playBtn{min-width:104px;padding:13px 18px;font-size:15px;letter-spacing:1.5px;color:var(--bright);font-size:46px;line-height:1;white-space:nowrap}
 
-.beats{--g:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--g)}
-/* 8 квадратов занимают всю ширину плашки; размер не зависит от числа долей */
-.beat{width:calc((100% - 7 * var(--g)) / 8);height:auto;aspect-ratio:1;font-size:17px;padding:0}
+.beats{--g:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--g);container-type:inline-size;width:calc(75% - var(--g) * 2.25);margin:0 auto}
+.beats.wrapped{justify-content:flex-start}
+/* по 4 квадрата в ряд; размер не зависит от числа долей */
+.beat{width:calc((100% - 3 * var(--g)) / 4);height:auto;aspect-ratio:1;font-size:min(47px,16cqw);line-height:1;padding:0}
 .beat.s2{background:var(--accent-dim);border-color:var(--accent);color:var(--bright)}
 .beat.s1{color:var(--bright)}
 .beat.s0{opacity:.4;border-style:dashed;box-shadow:none}
@@ -104,18 +106,20 @@ html::-webkit-scrollbar{display:none}
 .beat.s2.now{background:var(--accent);border-color:var(--accent-light);color:var(--on-accent)}
 .playwrap{grid-column:1/-1;position:relative}
 .playwrap.pendulum #playBtn.on:not(.counting){font-size:0}
-#playBtn:not(.on) + .swing,#playBtn.counting + .swing{display:none}
+#playBtn:not(.on) ~ .swing,#playBtn.counting ~ .swing{display:none}
 /* посередине кнопки, только во время игры; нажатия проходят сквозь */
-.swing{position:absolute;left:24px;right:24px;top:calc(50% - 1px);border-top:2px solid var(--line);pointer-events:none}
+.swing{position:absolute;left:64px;right:64px;top:calc(50% - 1px);border-top:2px solid var(--line);pointer-events:none}
 .swing i{position:absolute;top:-8px;left:0;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--accent)}
-.subs{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:8px 4px;margin-bottom:14px}
-.subs button{width:102px;padding:0;background:transparent;border:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:400;line-height:1.25;color:var(--text)}
-.subs button:hover{background:transparent}
-.subs button i{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--bright)}
-.subs button:hover i{background:var(--btn-hover)}
-.subs button.on{color:var(--bright)}
-.subs button.on i{background:var(--accent);color:var(--on-accent)}
-.subs svg{width:46px;height:40px;stroke:none;fill:currentColor}
+/* ритм на кнопке СТАРТ: название с картинкой и галка со списком */
+#playBtn.named{display:flex;align-items:center;justify-content:center;column-gap:12px;padding:4px 64px}
+#playBtn .rname{font-size:18px;line-height:1.2;letter-spacing:0;white-space:normal;text-align:left;min-width:0}
+#playBtn .rico{display:flex;flex:none}
+.rico svg,#menu.rhythms svg{width:46px;height:40px;flex:none;stroke:none;fill:currentColor}
+#subBtn{position:absolute;z-index:2;right:0;top:0;bottom:0;width:60px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none;color:var(--bright)}
+#subBtn:hover{background:transparent}
+#subBtn .chev{width:14px;height:14px;transform:translateY(-3px) rotate(45deg)}
+#menu.rhythms{display:grid;grid-template-columns:1fr 1fr;width:min(520px, calc(100vw / var(--z,1) - 12px))}
+#menu.rhythms button{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.25;padding:4px 8px}
 .hint{text-align:center;font-size:11px;color:var(--muted);margin-top:12px}
 
 .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px;margin-bottom:10px;font-size:13px}
@@ -190,7 +194,7 @@ html::-webkit-scrollbar{display:none}
 .mrow button:last-child{flex:1}
 [data-play],.mrow button:first-child{flex:none;width:36px;padding:0;display:flex;align-items:center;justify-content:center;min-height:34px}
 [data-play] svg,.mrow svg{width:14px;height:14px}
-#volumeNum{width:48px;text-align:center}
+#volumeNum,#bpmFontNum{width:48px;text-align:center}
 #volRow.loud,#volRow.loud #volumeNum{color:var(--danger)}
 #volRow.loud input[type=range]{accent-color:var(--danger)}
 .libfile{margin-top:12px}
@@ -202,7 +206,7 @@ html::-webkit-scrollbar{display:none}
 .fold.closed .foldbody{display:none}
 .foldbody{padding:10px 14px 14px}
 .stats b{color:var(--bright);font-variant-numeric:tabular-nums}
-#menu{position:absolute;z-index:20;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:5px;min-width:200px;max-height:calc(100vh - 12px);overflow-y:auto;box-shadow:0 8px 28px var(--shade)}
+#menu{position:absolute;z-index:20;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:5px;min-width:200px;max-height:calc(100vh / var(--z, 1) - 12px);overflow-y:auto;box-shadow:0 8px 28px var(--shade)}
 #menu>*{flex:none}
 /* таймер обратного отсчёта: размером с кнопку СТАРТ, цифры как у темпа */
 #countdown{display:flex;align-items:center;justify-content:center;height:92px;background:var(--btn);border:1px solid var(--border);border-radius:10px;font-size:77px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--bright)}
@@ -210,6 +214,15 @@ html::-webkit-scrollbar{display:none}
 #menu button{text-align:left;box-shadow:none}
 #menu button.on{background:var(--btn-on);color:var(--on-accent)}
 
+@media (min-width:521px) and (max-width:570px){svg.tabico{width:32px;height:28px}}
+/* узкое окно и телефон: кнопки по бокам от темпа, кнопки и цифры меньше */
+@media (max-width:760px){
+  .bpm-row,.bpm-row .side{column-gap:6px}
+  #bpmValue{font-size:min(var(--bpmfs,177px),calc(32vw / var(--z,1)))}
+  .bpm-row .side{row-gap:6px}
+  .bpm-row .side.left,.bpm-row .side:not(.left){align-items:center;padding:0}
+  .bpm-row .side button[data-bpm]{width:min(96px,calc(13.5vw / var(--z,1)));height:min(96px,calc(13.5vw / var(--z,1)));font-size:min(47px,calc(6.6vw / var(--z,1)));border-radius:min(18px,calc(3.5vw / var(--z,1)))}
+}
 @media (max-width:520px){
   .modes button{flex-direction:column;gap:1px;font-size:10px;padding:5px 1px 9px}
   .modes{border-radius:18px}
@@ -220,16 +233,13 @@ html::-webkit-scrollbar{display:none}
   .drum-name{font-size:10px}
   .steps,.barnums,.scroller.follow{gap:1px}
   .cell.first{border-left-width:2px}
-  .bpm-row button{padding:9px 10px}
   #playBtn,#countdown{height:184px}
-  .bpm-row,.bpm-row .side{column-gap:4px}
-  .bpm-row .side button{padding:9px 8px}
-  .bpm-num{min-width:132px}
-  #bpmValue{width:132px}
-  .bpm-row{align-items:start}
-  .bpm-row .side{padding-top:calc((92px - var(--sq)) / 2)}
-  .percent{grid-template-columns:repeat(5,minmax(0,1fr))}
-  .subs button{width:100px}
+  #playBtn{font-size:min(92px,calc(21vw / var(--z,1)))}
+  #playBtn.counting{font-size:min(70px,calc(15vw / var(--z,1)))}
+  #playBtn.named{flex-wrap:wrap;align-content:center;gap:12px 8px;padding:4px 44px}
+  #playBtn .go{flex:0 0 100%;text-align:center}
+  #playBtn .rname{max-width:calc(100% - 56px);font-size:15px}
+  #subBtn{top:auto;height:76px;width:48px}
 }
 
 /* ===== белая тема ===== */
@@ -237,7 +247,7 @@ html::-webkit-scrollbar{display:none}
 :where(:root[data-theme=white]) .cell,:where(:root[data-theme=white]) .pc,:where(:root[data-theme=white]) .sound button,:where(:root[data-theme=white]) #menu button,:where(:root[data-theme=white]) .subs button,:where(:root[data-theme=white]) .modes button{box-shadow:none}
 :where(:root[data-theme=white]) .modes{border-color:var(--outline);background:var(--tile)}
 :where(:root[data-theme=white]) .modes button{border-right-color:var(--outline)}
-:where(:root[data-theme=white]) .modes button.on,:where(:root[data-theme=white]) .round.on,:where(:root[data-theme=white]) .percent button.on,:where(:root[data-theme=white]) .libtabs button.on,:where(:root[data-theme=white]) #menu button.on{background:var(--accent);color:var(--on-accent)}
+:where(:root[data-theme=white]) .modes button.on,:where(:root[data-theme=white]) .round.on,:where(:root[data-theme=white]) .libtabs button.on,:where(:root[data-theme=white]) #menu button.on{background:var(--accent);color:var(--on-accent)}
 :where(:root[data-theme=white]) .beat.s2{background:var(--orange);border-color:var(--orange-solid);color:var(--bright)}
 :where(:root[data-theme=white]) .beat.s0{border-color:var(--tile-text)}
 :where(:root[data-theme=white]) .beat.now{background:var(--blue-solid);border-color:var(--blue-solid);color:var(--on-solid)}
@@ -250,7 +260,6 @@ html::-webkit-scrollbar{display:none}
 :where(:root[data-theme=white]) .prow.now .pc.l0{background:var(--hover)}
 :where(:root[data-theme=white]) .dot.a{background:var(--orange-solid);border-color:transparent;color:var(--on-solid)}
 :where(:root[data-theme=white]) .dot.b{background:var(--blue-solid);border-color:transparent;color:var(--on-solid)}
-:where(:root[data-theme=white]) .subs button.on i{background:var(--orange);color:var(--bright)}
 :where(:root[data-theme=white]) #nowBar{border-color:var(--orange-solid)}
 
 /* цвета дорожек */
@@ -294,6 +303,12 @@ input[type=checkbox],.tick{appearance:none;-webkit-appearance:none;width:18px;he
 input[type=checkbox]:checked,.on>.tick{background:var(--accent);border-color:var(--accent)}
 input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid var(--on-accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
 /* настройки и пресеты — отдельные экраны, как вкладки: всё под верхней строкой скрывается */
+/* клавиша Z (Я): только темп, СТАРТ и сам ритм */
+.app.zen>:not(.tempo):not([data-panel]):not(#countdownPanel),
+.app.zen [data-panel=standard]>.hint,
+.app.zen [data-panel=drums]>.row,
+.app.zen [data-panel=pattern]>:not(#patternGrid),
+.app.zen #polyChips{display:none!important}
 .app.settings>:not(.top):not(#settingsPanel),.app.library>:not(.top):not(#presetPanel){display:none!important}
 .app.settings .modes button.on,.app.library .modes button.on{background:transparent;color:var(--text)}
 /* тишина: весь экран закрыт цветом фона */
@@ -363,6 +378,7 @@ input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolut
       <option value="black">Чёрная тема</option>
       <option value="white">Белая тема</option>
     </select></div>
+    <div class="row" id="fontRow"><span style="white-space:nowrap">Размер шрифта BPM - <input type="text" id="bpmFontNum" inputmode="numeric" maxlength="3" aria-label="Размер шрифта BPM"></span><input type="range" id="bpmFont" min="60" max="220" aria-label="Размер шрифта BPM" style="max-width:220px"></div>
     <div class="row" id="volRow"><span><span style="white-space:nowrap">Громкость - <input type="text" id="volumeNum" inputmode="numeric" maxlength="3" aria-label="Громкость в процентах">%</span> <button class="small hidden" id="volUnlock">включить больше 150%</button></span><input type="range" id="volume" min="0" max="250" style="max-width:220px"></div>
     <div class="row"><label class="check"><input type="checkbox" id="countIn"> Отсчёт перед стартом (долей)</label></div>
     <div class="chips countbeats" id="countBeats"><button data-beats="1">1</button><button data-beats="2">2</button><button data-beats="3">3</button><button data-beats="4">4</button></div>
@@ -376,7 +392,7 @@ input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolut
     <button id="nowClose" aria-label="Выйти">✕</button>
   </div>
 
-  <div class="panel">
+  <div class="panel tempo">
     <div class="bpm-row">
       <div class="side left">
         <button data-bpm="-5">-5</button>
@@ -386,12 +402,9 @@ input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolut
       <div class="side">
         <button data-bpm="1">+</button>
       <button data-bpm="5">+5</button>
-      <button id="tapBtn">TAP</button>
       </div>
-      <div class="playwrap"><button id="playBtn">СТАРТ</button><div class="swing"><i id="swingDot"></i></div></div>
+      <div class="playwrap"><button id="playBtn">СТАРТ</button><button id="subBtn" aria-label="Выбрать ритм" title="Выбрать ритм"><i class="chev"></i></button><div class="swing"><i id="swingDot"></i></div></div>
     </div>
-    <input type="range" id="bpmSlider" min="20" max="300" aria-label="BPM">
-    <div class="percent" id="percentRow"></div>
   </div>
 
   <div class="panel" data-panel="standard">
@@ -400,6 +413,8 @@ input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolut
   </div>
 
   <div class="panel hidden" data-panel="drums">
+    <div id="drumGrid"></div>
+    <div class="row" style="margin-top:10px"><label class="check"><input type="checkbox" id="drumFollow"> Непрерывная прокрутка</label></div>
     <div class="row">
       <span>Выбор инструментов</span>
       <button class="small" id="trackBtn"></button>
@@ -412,8 +427,6 @@ input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolut
       <select id="drumPreset" aria-label="Готовый ритм"></select>
       <button class="small" id="drumClear">Очистить всё</button>
     </div>
-    <div id="drumGrid"></div>
-    <div class="row" style="margin-top:10px"><label class="check"><input type="checkbox" id="drumFollow"> Непрерывная прокрутка</label></div>
   </div>
 
   <div class="panel hidden" data-panel="pattern">
@@ -437,8 +450,6 @@ input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolut
     <div class="foldbody">
     <div data-panel="standard">
       <div class="row"><span>Долей в такте</span><div class="counter"><button data-count="beats" data-d="-1">-</button><b id="v-beats"></b><button data-count="beats" data-d="1">+</button></div></div>
-      <div class="row"><span>Ритм</span></div>
-      <div class="subs" id="subs"></div>
     </div>
     <div class="hidden" data-panel="pattern">
       <div class="row"><span>Долей в такте</span><div class="counter"><button data-count="pBeats" data-d="-1">-</button><b id="v-pBeats"></b><button data-count="pBeats" data-d="1">+</button></div></div>
@@ -461,6 +472,7 @@ input[type=checkbox]:checked::after,.on>.tick::after{content:"";position:absolut
   <div class="panel fold" id="bottomPanel">
     <button class="foldhead" id="menuHead" aria-expanded="true"><span>Дополнительно</span><i class="chev"></i></button>
     <div class="foldbody" id="menuBody">
+    <div class="row"><button id="tapBtn">TAP</button></div>
     <div class="row"><label class="check"><input type="checkbox" id="trainerOn"> Тренер скорости</label></div>
     <div class="row hidden" id="trainerRow">
       <span>+<input type="number" id="trainerStep" min="1" max="30"> BPM</span>
@@ -526,6 +538,7 @@ const SUBS = [
   {w:[3,1,1,1], name:'Восьмая и триоль шестнадцатыми', beam2:[[1,3]], three:2},
   {w:[1,1,1,3], name:'Триоль шестнадцатыми и восьмая', beam2:[[0,2]], three:1}
 ];
+const SUB_ORDER = [0,1,3,4,5,6,7,8,9,2,10];   /* клавиши 1–9 и 0 — первые десять */
 function noteIcon(sub){
   const n = sub.w.length, gap = n === 2 ? 20 : n === 3 ? 13 : 11;
   const first = (46 - (n - 1) * gap) / 2 - (sub.dot === 1 ? 2 : 0);
@@ -564,13 +577,31 @@ const DEFAULTS = () => ({
   sounds:{accent:'wood_sticks', normal:'snare', quiet:'hi_hats', polyA:'wood_sticks', polyB:'snare'},
   theme:'black', volume:47, volV:2, countIn:false, countBeats:4, beatMute:{}, wakeOn:true, drumFollow:false, menuOpen:true, modeOpen:true,
   trainerOn:false, trainerStep:5, trainerBars:4, trainerMax:180,
-  timerOn:false, timerBars:16, timerUnit:'bars', timerMin:1, cdOn:false, cdMin:1
+  timerOn:false, timerBars:16, timerUnit:'bars', timerMin:1, zooms:{}, bpmFont:177, cdOn:false, cdMin:1
 });
 
+/* на диск пишем через 3 секунды после последнего изменения; при закрытии и обновлении страницы — сразу */
+const pending = new Map();
+let saveTimer = 0;
+function flushStore(){
+  clearTimeout(saveTimer);
+  for (const [k, v] of pending){ try { localStorage.setItem(k, v); } catch {} }
+  pending.clear();
+}
 const store = {
-  get(k, fallback){ try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fallback; } catch { return fallback; } },
-  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  get(k, fallback){ try { const v = JSON.parse(pending.get(k) ?? localStorage.getItem(k)); return v ?? fallback; } catch { return fallback; } },
+  set(k, v){
+    const text = JSON.stringify(v);
+    let disk = null;
+    try { disk = localStorage.getItem(k); } catch {}
+    if (text === (pending.get(k) ?? disk)) return;           /* ничего не поменялось */
+    if (text === disk) pending.delete(k); else pending.set(k, text);
+    clearTimeout(saveTimer);
+    if (pending.size) saveTimer = setTimeout(flushStore, 3000);
+  }
 };
+for (const t of ['pagehide','beforeunload']) window.addEventListener(t, flushStore);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushStore(); });
 const KEY = 'metronome_beats_pro_v7', PKEY = KEY + '_presets';
 /* ритмы из прежних версий: повторы дорожек складываются в основные, чтобы звучали так же */
 function upgradeDrums(data){
@@ -598,7 +629,7 @@ const S = Object.assign(DEFAULTS(), saved);
 S.shown = S.shown.filter(k => k < KIT.length);
 /* громкость выше 150% не запоминается: после обновления страницы будет 100% */
 const save = () => store.set(KEY, S.volume > 150 ? {...S, volume:100} : S);
-if (S.percent === 100) S.base = S.bpm;
+S.percent = 100; S.base = S.bpm;   /* проценты темпа убраны */
 
 function ensureDrums(){   /* каждая дорожка — по 16 шагов на такт; новый такт получает базовый рисунок */
   while (S.drums.length < TRACKS.length) S.drums.push([]);
@@ -970,7 +1001,7 @@ function stop(){
   resetMute();
   clearMarks();
   $('#swingDot').style.left = '0';
-  $('#playBtn').textContent = 'СТАРТ';
+  renderSubs();
   $('#playBtn').classList.remove('on', 'counting');
   keepAwake();
 }
@@ -1000,28 +1031,21 @@ function playFrom(n, i){
 /* ---------- интерфейс ---------- */
 function setBpm(v, manual = true){
   S.bpm = clamp(Math.round(v), 20, 300);
-  if (manual){ S.base = S.bpm; S.percent = 100; typed = false; }
+  if (manual){ S.base = S.bpm; S.percent = 100; typed = false; $('#tapBtn').textContent = 'TAP'; }
   if (manual || document.activeElement !== $('#bpmValue')) $('#bpmValue').value = S.bpm;
-  $('#bpmSlider').value = S.bpm;
-  renderPercent();
   save();
-}
-function renderPercent(){
-  $$('#percentRow button').forEach(b => b.classList.toggle('on', +b.dataset.p === S.percent));
-}
-function setPercent(p){
-  S.percent = p;
-  setBpm(S.base * p / 100, false);
 }
 
 const PLAY_ICON = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>';
-function openMenu(anchor, options, current, pick, listen){
+function openMenu(anchor, options, current, pick, listen, look){
   closeMenu();
   const menu = el('div');
   menu.id = 'menu';
+  if (look) menu.className = look.cls;
   options.forEach(([value, label]) => {
     const b = el('button', value === current ? 'on' : '', label);
     b.onclick = () => { closeMenu(); pick(value); };
+    look?.decorate(b, value);
     if (!listen){ menu.appendChild(b); return; }
     const row = menu.appendChild(el('div', 'mrow')), play = el('button');
     play.innerHTML = PLAY_ICON;
@@ -1040,16 +1064,18 @@ function openMenu(anchor, options, current, pick, listen){
   }
   document.body.appendChild(menu);
   if (listen) menu.style.width = anchor.parentElement.offsetWidth + 14 + 'px';   /* список звуков ровно под кнопкой ▶ и полем */
-  const r = (listen ? anchor.parentElement : anchor).getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
-  const below = r.bottom + 6 + h <= innerHeight || r.top < h + 6;
-  menu.style.left = clamp(r.left + r.width / 2 - w / 2, 6, document.documentElement.clientWidth - w - 6) + scrollX + 'px';
-  menu.style.top = clamp(below ? r.bottom + 6 : r.top - h - 6, 6, Math.max(6, innerHeight - h - 6)) + scrollY + 'px';
+  const z = zoomed(), b = (listen ? anchor.parentElement : anchor).getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  const r = {top:b.top / z, bottom:b.bottom / z, left:b.left / z, width:b.width / z}, vw = innerWidth / z, vh = innerHeight / z;
+  const below = r.bottom + 6 + h <= vh || r.top < h + 6;
+  menu.style.left = clamp(r.left + r.width / 2 - w / 2, 6, vw - w - 6) + scrollX / z + 'px';
+  menu.style.top = clamp(below ? r.bottom + 6 : r.top - h - 6, 6, Math.max(6, vh - h - 6)) + scrollY / z + 'px';
 }
 function closeMenu(){ $('#menu')?.remove(); $('#dim')?.remove(); }
 
 function renderBeats(){
   const box = $('#beats');
   box.textContent = '';
+  box.classList.toggle('wrapped', S.beats > 4);
   for (let i = 0; i < S.beats; i++){
     const b = el('button', 'beat s' + S.beatStates[i], i + 1);
     b.onclick = () => openMenu(b, BEAT_TYPES.map(([v, l]) => [v, (i + 1) + ' — ' + l]), S.beatStates[i], v => {
@@ -1114,7 +1140,7 @@ function dragScroll(sc){
       if (!moved && Math.hypot(ev.clientX - x, ev.clientY - y) < 8) return;
       moved = true;
       sc.classList.add('dragging');
-      sc.scrollLeft = left - (ev.clientX - x);
+      sc.scrollLeft = left - (ev.clientX - x) / zoomed();
     };
     const end = ev => {
       if (ev.pointerId !== e.pointerId) return;
@@ -1135,6 +1161,8 @@ function dragScroll(sc){
     window.addEventListener('pointercancel', end);
   });
 }
+/* во сколько раз увеличена страница: координаты мыши и рамки элементов приходят уже увеличенными */
+const zoomed = () => +getComputedStyle(document.documentElement).zoom || 1;
 const barWidth = scroller => scroller.children.length > 1 ? scroller.children[1].offsetLeft - scroller.children[0].offsetLeft : 1;
 const viewedBar = () => { const sc = $('#drumGrid .scroller'); return sc ? clamp(Math.round(sc.scrollLeft / barWidth(sc)), 0, S.bars - 1) : 0; };
 function showBar(n){
@@ -1158,9 +1186,9 @@ function openTracks(){
     menu.appendChild(b);
   });
   document.body.appendChild(menu);
-  const r = $('#trackBtn').getBoundingClientRect();
-  menu.style.left = clamp(r.right - menu.offsetWidth, 6, document.documentElement.clientWidth - menu.offsetWidth - 6) + scrollX + 'px';
-  menu.style.top = r.bottom + 6 + scrollY + 'px';
+  const z = zoomed(), r = $('#trackBtn').getBoundingClientRect();
+  menu.style.left = clamp(r.right / z - menu.offsetWidth, 6, innerWidth / z - menu.offsetWidth - 6) + scrollX / z + 'px';
+  menu.style.top = (r.bottom + scrollY) / z + 6 + 'px';
 }
 function renderPattern(){
   const grid = $('#patternGrid');
@@ -1191,8 +1219,24 @@ function renderPoly(){
     for (let i = 0; i < n; i++) track.appendChild(el('div', 'dot', i + 1));
   });
 }
+/* надпись на СТАРТ, пока не играет; галка выбора ритма — только на «Метрономе» */
 function renderSubs(){
-  $$('#subs button').forEach((b, k) => b.classList.toggle('on', k + 1 === S.subdivision));
+  const btn = $('#playBtn'), metro = S.mode === 'standard';
+  $('#subBtn').classList.toggle('hidden', !metro);
+  if (playing) return;
+  btn.classList.toggle('named', metro);
+  if (!metro){ btn.textContent = 'СТАРТ'; return; }
+  const sub = SUBS[S.subdivision - 1];
+  btn.textContent = '';
+  const icon = el('span', 'rico');
+  icon.innerHTML = noteIcon(sub);
+  btn.append(el('span', 'go', 'СТАРТ'), el('span', 'rname', '- ' + sub.name), icon);
+}
+function setSub(k){ S.subdivision = k + 1; step = 0; renderSubs(); save(); }
+/* вправо — следующий по списку, влево — предыдущий, по кругу */
+function shiftSub(d){
+  const i = SUB_ORDER.indexOf(S.subdivision - 1);
+  setSub(SUB_ORDER[(i + d + SUB_ORDER.length) % SUB_ORDER.length]);
 }
 function renderCounts(){
   ['bars','beats','pBeats','pSub','polyA','polyB'].forEach(k => { $('#v-' + k).textContent = S[k]; });
@@ -1218,11 +1262,31 @@ function changeCount(key, d){
   save();
 }
 
+/* правила узкого экрана: при увеличении масштаба они должны включаться раньше, как при Ctrl +/- */
+const zoomRules = [...document.styleSheets[0].cssRules].filter(r => r.media && /width/.test(r.media.mediaText))
+  .map(rule => ({rule, text:rule.media.mediaText}));
+const tabZoom = () => S.zooms[S.mode] || 100;
+function applyZoom(){
+  const base = matchMedia('(min-width:1000px) and (pointer:fine)').matches ? 1.5 : 1;
+  const f = tabZoom() / 100, z = +(base * f).toFixed(3), root = document.documentElement;
+  root.style.zoom = z === 1 ? '' : z;
+  root.style.setProperty('--z', z);
+  for (const {rule, text} of zoomRules)
+    rule.media.mediaText = f === 1 ? text : text.replace(/(\d+)px/g, (_, n) => Math.round(n * z) + 'px');
+}
+function setZoom(v){
+  S.zooms = {...S.zooms, [S.mode]:clamp(v, 50, 200)};
+  closeMenu(); applyZoom(); save();
+}
+window.addEventListener('resize', applyZoom);
+
 function showMode(m){
+  applyZoom();
   $$('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== m));
   $('.playwrap').classList.toggle('pendulum', m === 'standard');
   $('.swing').classList.toggle('hidden', m !== 'standard');
+  renderSubs();
   $('#modePanel').classList.toggle('hidden', m === 'drums');
 }
 function setMode(m){
@@ -1512,20 +1576,29 @@ $$('[data-mode]').forEach(b => b.onclick = () => {
 });
 $$('[data-bpm]').forEach(b => b.onclick = () => setBpm(S.bpm + +b.dataset.bpm));
 $$('[data-count]').forEach(b => b.onclick = () => changeCount(b.dataset.count, +b.dataset.d));
-$('#bpmSlider').oninput = e => setBpm(+e.target.value);
-$('#playBtn').onclick = toggle;
-
-const PERCENTS = [50, 60, 65, 70, 75, 80, 85, 90, 95, 100];   /* клавиши 1–9, последняя — 0 */
-PERCENTS.forEach((p, k) => {
-  const b = $('#percentRow').appendChild(el('button', '', p + '%'));
-  b.dataset.p = p;
-  b.title = 'Клавиша ' + (k + 1) % 10;
-  b.onclick = () => setPercent(p);
+/* если палец, перо или мышь проехали по кнопке — это свайп, а не нажатие */
+let swiped = false;
+$('#playBtn').addEventListener('pointerdown', e => {
+  const x = e.clientX, y = e.clientY, sx = scrollX, sy = scrollY;
+  swiped = false;
+  const check = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (ev.type === 'pointercancel' || Math.hypot(ev.clientX - x, ev.clientY - y) > 10
+        || Math.abs(scrollX - sx) + Math.abs(scrollY - sy) > 2) swiped = true;
+    if (ev.type === 'pointermove') return;
+    if (e.pointerType === 'pen' && ev.type === 'pointerup' && !swiped && $('#playBtn').contains(document.elementFromPoint(ev.clientX, ev.clientY))){
+      penTarget = $('#playBtn'); penTime = performance.now();   /* следующий щелчок браузера гасим */
+      toggle();
+    }
+    for (const t of ['pointermove','pointerup','pointercancel']) window.removeEventListener(t, check, true);
+  };
+  for (const t of ['pointermove','pointerup','pointercancel']) window.addEventListener(t, check, true);
 });
+$('#playBtn').onclick = e => { const skip = swiped && e.detail !== 0; swiped = false; if (!skip) toggle(); };
 
 /* ввод BPM с клавиатуры: Enter или щелчок мимо — применить, Esc — отменить */
 const bpmInput = $('#bpmValue');
-bpmInput.addEventListener('focus', () => { typed = false; setTimeout(() => bpmInput.select()); });
+bpmInput.addEventListener('focus', () => { typed = false; bpmInput.value = ''; });   /* пустое поле под новое значение */
 bpmInput.addEventListener('input', () => { bpmInput.value = bpmInput.value.replace(/\D/g, ''); typed = true; });
 bpmInput.addEventListener('keydown', e => {
   if (e.key === 'Escape') typed = false;
@@ -1544,6 +1617,7 @@ function tap(){
   taps.push(now);
   if (taps.length > 5) taps.shift();
   if (taps.length > 1) setBpm(60000 * (taps.length - 1) / (now - taps[0]));
+  $('#tapBtn').textContent = taps.length > 1 ? 'Tap - ' + S.bpm + ' bpm' : 'TAP';
 }
 $('#tapBtn').addEventListener('pointerdown', e => { if (e.button === 0) tap(); });
 $('#tapBtn').addEventListener('click', e => { if (e.detail === 0 && !e.pointerType) tap(); });  /* с клавиатуры */
@@ -1574,12 +1648,8 @@ $$('[data-sound]').forEach(b => {
     id => { S.sounds[slot] = id; soundName(b); save(); }, id => preview(id, slot));
 });
 $$('[data-play]').forEach(b => b.onclick = () => preview(S.sounds[b.dataset.play], b.dataset.play));
-SUBS.forEach((sub, k) => {
-  const b = $('#subs').appendChild(el('button'));
-  b.innerHTML = '<i>' + noteIcon(sub) + '</i>';
-  b.appendChild(el('span', '', sub.name));
-  b.onclick = () => { S.subdivision = k + 1; step = 0; renderSubs(); save(); };
-});
+$('#subBtn').onclick = () => openMenu($('#playBtn'), SUB_ORDER.map(k => [k, SUBS[k].name]), S.subdivision - 1, setSub, null,
+  {cls:'rhythms', decorate:(b, k) => { b.innerHTML = noteIcon(SUBS[k]); b.appendChild(el('span', '', SUBS[k].name)); }});
 $('#polyRef').onchange = e => { S.polyRef = e.target.value; save(); };
 function applyTheme(){
   if (!['black','white'].includes(S.theme)) S.theme = 'black';
@@ -1641,6 +1711,16 @@ $('#cdMin').onchange = e => {
   renderCountdown(); save();
 };
 showCountdown();
+function setBpmFont(v){
+  S.bpmFont = clamp(Math.round(v) || DEFAULTS().bpmFont, 60, 220);
+  $('#bpmFont').value = $('#bpmFontNum').value = S.bpmFont;
+  document.documentElement.style.setProperty('--bpmfs', S.bpmFont + 'px');
+}
+setBpmFont(S.bpmFont);
+$('#bpmFont').oninput = e => { setBpmFont(+e.target.value); save(); };
+$('#bpmFontNum').onchange = e => { setBpmFont(+e.target.value); save(); };
+$('#bpmFontNum').onfocus = e => setTimeout(() => e.target.select());
+$('#bpmFontNum').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('#muteOn').onchange = e => { muteCfg().on = e.target.checked; if (!e.target.checked) resetMute(); renderMute(); save(); };
 $('#muteRandom').onchange = e => { muteCfg().random = e.target.checked; save(); };
 for (const [k, [lo, hi]] of Object.entries(MUTE_LIMITS)){
@@ -1702,14 +1782,34 @@ const isSpace = e => e.code === 'Space' && !e.target.matches('input[type=text],i
 document.addEventListener('change', e => { if (e.target.matches('select')) e.target.blur(); });
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeMenu();
+  const field = e.target.matches('input,select');
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !field && !e.ctrlKey && !e.altKey && !e.metaKey){
+    e.preventDefault();
+    setBpm(S.bpm + (e.key === 'ArrowUp' ? 5 : -5));
+  }
+  const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
+  if (S.mode === 'standard' && !field && !e.ctrlKey && !e.altKey && !e.metaKey){
+    if (digit !== undefined && !e.shiftKey) setSub(SUB_ORDER[(+digit + 9) % 10]);
+    else if (!setRun && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ e.preventDefault(); shiftSub(e.key === 'ArrowRight' ? 1 : -1); }
+  }
   if (setRun && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.matches('input,select')){
     e.preventDefault();
     goSet(setRun.pos + (e.key === 'ArrowRight' ? 1 : -1));
   }
   if (isSpace(e)){ e.preventDefault(); if (!e.repeat) toggle(); }
-  /* 1–9 и 0 — проценты темпа; пока идёт ввод в поле, не срабатывают */
-  if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat
-      && !e.target.matches('input[type=text],input[type=number],select')) setPercent(PERCENTS[(+e.key + 9) % 10]);
+  /* + и − меняют масштаб вкладки на 5 %, Shift и − возвращает 100 % */
+  const minus = e.code === 'Minus' || e.code === 'NumpadSubtract', plus = e.code === 'Equal' || e.code === 'NumpadAdd';
+  if ((minus || plus) && !e.ctrlKey && !e.altKey && !e.metaKey
+      && !e.target.matches('input[type=text],input[type=number],select')){
+    e.preventDefault(); setZoom(minus && e.shiftKey ? 100 : tabZoom() + (plus ? 5 : -5));
+  }
+  /* та же клавиша в русской раскладке даёт «я» */
+  if (e.code === 'KeyZ' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat
+      && !e.target.matches('input[type=text],input[type=number],select')){
+    showScreen(null);
+    closeMenu();
+    $('.app').classList.toggle('zen');
+  }
 });
 window.addEventListener('keyup', e => { if (isSpace(e)) e.preventDefault(); });
 window.addEventListener('resize', closeMenu);
@@ -1722,7 +1822,7 @@ let penTarget = null, penTime = 0;
 document.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'pen' || e.button !== 0) return;
   const t = e.target.closest('button,input[type=checkbox]');
-  if (!t || t.disabled || t.closest('.scroller') || ['tapBtn','importBtn','exportBtn'].includes(t.id)) return;
+  if (!t || t.disabled || t.closest('.scroller') || ['playBtn','tapBtn','importBtn','exportBtn'].includes(t.id)) return;
   e.preventDefault();
   penTarget = t; penTime = performance.now();
   if (document.activeElement.matches('input[type=text],input[type=number]')) document.activeElement.blur();
